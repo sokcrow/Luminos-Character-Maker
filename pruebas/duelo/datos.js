@@ -33,6 +33,9 @@
     skill('bruto_furia', 'Furia ciega', 3, 'inversas', 30, 'Blunt', 'wrath', []),
   ].map(row => [row.id, row]));
 
+  // Ejemplos del módulo de elementos: ácido, veneno y hielo. Solo se agregan con el módulo prendido.
+  const ELEMENTOS = { calipsys_directo: st('corrosion', 0, 2), acechador_tajo: st('poison', 0, 3), ocultista_dardo: st('chill', 0, 4) };
+
   // vida: la de su fórmula sin el bono de Constitución. clase, hechizos y raza solo cuentan con su módulo prendido.
   const HEROES = {
     pierre: { name: 'Pierre', arma: 'Cuchillo y revólver', vida: 145, level: 35, off: 38, def: 36, puntos: { vigor: 1, reflejos: 2, temple: 0, ingenio: 2, presencia: 3 },
@@ -72,9 +75,11 @@
       units[unitId] = { ...copy(base), id: unitId, combatId: unitId, isPlayer: true, canonicalScope: 'player', canonicalPlayerKey: player, canonicalOwnerUid: uid, ownerPlayerId: player, ownerUid: uid, playerId: player,
         category: 'player', faction: 'ally', skillSlotIds: [h.skills[0], h.skills[0], h.skills[0], h.skills[1], h.skills[1], h.skills[2]], actionSlotIndex: Object.fromEntries(Array.from({ length: slots }, (_, i) => [i, true])) };
     });
-    RIVALS.slice(0, rivales).forEach((r, i) => { units[r.id] = { ...comun(r, 30, r.puntos, i), id: r.id, isPlayer: false, category: 'enemy', faction: 'enemy', actionSlots: 1, actionSlotIndex: { 0: true }, offensiveLevel: 30, defensiveLevel: 30, ...dibujos(r.id) }; });
+    RIVALS.slice(0, rivales).forEach((r, i) => { units[r.id] = { ...(modulos?.aplicar({}, { }, { elementos: on.elementos }) || {}), ...comun(r, 30, r.puntos, i), id: r.id, isPlayer: false, category: 'enemy', faction: 'enemy', actionSlots: 1, actionSlotIndex: { 0: true }, offensiveLevel: 30, defensiveLevel: 30, ...dibujos(r.id) }; });
+    const skills = copy(SKILLS);
+    if (on.elementos) for (const [id, efecto] of Object.entries(ELEMENTOS)) skills[id].effects.push(copy(efecto));
     const compendium_progress = Object.fromEntries(Object.keys(jugadores).map(id => [id, { units: Object.fromEntries(RIVALS.map(r => [r.id, { schemaVersion: 1, unitId: r.id, encountered: true, known: conocido }])) }]));
-    return { 'campaña': { compendium_progress, config: { dm_uid: 'dm' }, estado_mundo: { instancia_activa: 'combate' }, jugadores, base_datos_skills: copy(SKILLS), base_datos_unidades: {}, actores: {},
+    return { 'campaña': { compendium_progress, config: { dm_uid: 'dm' }, estado_mundo: { instancia_activa: 'combate' }, jugadores, base_datos_skills: skills, base_datos_unidades: {}, actores: {},
       combate: { estado: { phase: 'PRE_COMBAT_PLANNING', round: 1, active: true, encounterId: `duelo-de-prueba-${serial}`, presentation: 'full', modulos: on }, combatants: units } } };
   }
   global.LuminosDueloDatos = Object.freeze({ estado, HEROES, RIVALS, SKILLS });

@@ -59,7 +59,7 @@
     pantallas = [{ id: 'dm', nombre: 'DM' }, ...heroes.map((id, i) => ({ id: `j${i + 1}`, nombre: datos.HEROES[id].name, auto: modo.tipo === 'simular' || i > 0 }))];
     servidor.reset(datos.estado(heroes, { serial: duelo, slots: solo ? 2 : 1, rivales: solo ? 2 : 4, modulos: elegidos(), puntos }));
     const activos = global.LuminosModulos.LISTA.filter(row => elegidos()[row.id]).map(row => row.nombre);
-    $('partida').textContent = `Partida con Moon System${activos.length ? ` + ${activos.join(' + ')}` : ', sin módulos de D&D'}.`;
+    $('partida').textContent = `Partida con Moon System${activos.length ? ` + ${activos.join(' + ')}` : ', sin módulos'}.`;
     $('vistas').replaceChildren(...[{ id: 'todas', nombre: 'Todas' }, ...pantallas].map(p => { const b = document.createElement('button'); b.dataset.vista = p.id; b.textContent = p.nombre; b.onclick = () => mirar(p.id); return b; }));
     pantallas.forEach(abrir); vista = 'todas'; mirar(modo.tipo === 'simular' ? 'todas' : 'j1');
     $('inicio').hidden = $('panel').hidden = $('aviso').hidden = true;

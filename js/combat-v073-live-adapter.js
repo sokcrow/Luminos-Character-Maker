@@ -128,6 +128,11 @@
     return Object.entries(state.combatants || {}).find(([, unit]) => isFieldCombatant(unit) && isPlayerUnit(unit) && canonicalPlayerId(unit) === state.playerId) || null;
   }
 
+  // A Player whose character left the field (dead, retreated) keeps watching the fight.
+  function wasDeployed() {
+    return Object.values(state.combatants || {}).some((unit) => unit && isPlayerUnit(unit) && canonicalPlayerId(unit) === state.playerId && unit.isBackup !== true);
+  }
+
   function dmFocusEntry() {
     const entries = Object.entries(state.combatants || {}).filter(([, unit]) => isFieldCombatant(unit));
     return entries.find(([, unit]) => isPlayerUnit(unit)) || entries[0] || null;
@@ -422,7 +427,7 @@
       }
       kits[unit.id] = {
         role: clean(source.buildRole || source.combatRole || source.role || ""),
-        actions: combined,
+        actions: global.LuminosMoonSystem ? combined.map(skill => global.LuminosMoonSystem.limpiarSkill(unit, skill, global.LuminousStatusLibrary?.familyOf)) : combined,
         items: activeInventoryItems(source),
         inventorySource: "inventario_activo",
       };
@@ -491,6 +496,11 @@
         #game-container[data-viewer-role="dm"] .category-back,
         #game-container[data-viewer-role="dm"] .player-ready-control,
         #game-container[data-viewer-role="dm"] .quick-badge { display:none!important; }
+        #game-container[data-spectator="true"] .command-ring,
+        #game-container[data-spectator="true"] .category-surface,
+        #game-container[data-spectator="true"] .category-back,
+        #game-container[data-spectator="true"] .player-ready-control,
+        #game-container[data-spectator="true"] .quick-badge,
         #game-container[data-viewer-role="player"] .prototype-controls,
         #game-container[data-viewer-role="dm"] .prototype-controls { display:none!important; }
       `;
@@ -527,7 +537,11 @@
     }
     global.LuminousCombatBootstrapStage?.(`identity-${state.role}`,state.role==="dm"?"Canonical DM identity confirmed":`Player identity confirmed · ${state.playerId||"unknown"}`);
     setRoleUi();
-    const focusEntry = state.role === "player" ? playerCombatantEntry() : dmFocusEntry();
+    const ownEntry = state.role === "player" ? playerCombatantEntry() : null;
+    const spectator = state.role === "player" && !ownEntry && Boolean(state.playerId) && wasDeployed();
+    const focusEntry = ownEntry || (state.role !== "player" || spectator ? dmFocusEntry() : null);
+    const stage = global.document?.getElementById?.("game-container");
+    if (stage) stage.dataset.spectator = spectator ? "true" : "false";
     if (!focusEntry) {
       global.LuminousCombat073.reset();
       setStatus(state.role === 'dm' ? 'Abre Encuentro para añadir personajes y enemigos.' : 'Esperando a que el DM añada a tu personaje.',"waiting-field");
@@ -551,6 +565,9 @@
     if (state.role === "dm") {
       global.LuminousCombat073.camera("full", false);
       setStatus(`TURN ${state.round} · DM VIEW · ${combatants.length} COMBATANTS`);
+    } else if (spectator) {
+      global.LuminousCombat073.camera("full", false);
+      setStatus(`TURN ${state.round} · TU PERSONAJE SALIÓ DEL COMBATE`);
     } else {
       const phase = normalizeId(state.combatState);
       const planning = phase === "pre_combat_planning" || phase === "planning";

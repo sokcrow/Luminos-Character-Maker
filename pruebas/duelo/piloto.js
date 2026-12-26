@@ -12,7 +12,8 @@
 
   function crear(ventana, { vigente, ritmo = 450, gusto = Math.random } = {}) {
     const doc = () => ventana.document, combate = () => ventana.LuminousCombat073;
-    const yo = () => combate()?.combatants?.()[combate().playerId?.()];
+    // Si su personaje ya cayó, el jugador solo mira: la pantalla sigue a otro aliado que no es suyo.
+    const yo = () => { const u = combate()?.combatants?.()[combate().playerId?.()]; return u && u.playerId === ventana.LuminousCombatLiveAdapter073?.state?.playerId ? u : null; };
     const rivales = () => Object.values(combate().combatants()).filter(u => u.faction === 'enemy' && Number(u.hp) > 0);
     const cuerpo = () => doc().getElementById('category-body');
 

@@ -38,6 +38,14 @@ const con = on => D.aplicar({ level: 30, characterBuild: {} }, ficha, on);
 eq(con({}), { level: 30, characterBuild: {} }); assert.equal(con({ razas: true }).raza, 'mediano'); assert.equal(con({ razas: true }).spellLoadout, undefined); assert.equal(con({ hechizos: true }).raza, undefined); eq(con({ hechizos: true }).spellLoadout.spellIds, ['hold_person']);
 const angelo = { raza: 'mediano' }; assert.equal(D.repiteCruz(angelo, -5, 1), false); assert.equal(D.repiteCruz(angelo, 4, 1), true); assert.equal(D.repiteCruz(angelo, 4, 1), false); assert.equal(D.repiteCruz(angelo, 4, 2), true); assert.equal(D.repiteCruz({}, 4, 1), false);
 
+// Los estados de elementos son su propio módulo: apagado, ni se aplican ni salen en la skill.
+const familia = id => box.LuminousStatusLibrary.familyOf(id), sin = { moon: {} }, dado = { moon: {} }; D.aplicar(dado, {}, { elementos: true });
+assert.equal(D.normalizar({}).elementos, false); assert.equal(con({ hechizos: true, razas: true }).familiasEstado, undefined);
+for (const id of ['chill', 'frozen', 'shock', 'corrosion', 'poison', 'decay', 'radiance']) { assert.equal(M.familiaPermitida(sin, familia(id)), false); assert.equal(M.familiaPermitida(dado, familia(id)), true); assert.equal(M.familiaPermitida({}, familia(id)), true, 'sin Moon System no cambia nada'); }
+assert.equal(M.familiaPermitida(sin, familia('burn')), true);
+const mezcla = { effects: [{ status: 'chill' }, { status: 'bleed' }, { type: 'tremor_burst' }], coins: [{ effects: [{ status: 'poison' }] }] };
+assert.equal(M.limpiarSkill(sin, mezcla, familia).effects.length, 2); assert.equal(M.limpiarSkill(sin, mezcla, familia).coins[0].effects.length, 0); assert.equal(M.limpiarSkill(dado, mezcla, familia).effects.length, 3);
+
 // Un hechizo usa la misma tabla que las skills; sin Moon System conserva su fórmula.
 const P = box.LuminousSpellPieces, rayo = P.compile('scorching_ray', { level: 35, moon: {} }), antes = P.compile('scorching_ray', { level: 35, offensiveLevel: 38, spellMod: 8 });
 eq([rayo.basePower, rayo.coinPower, rayo.coinAmount, rayo.uses], [5, 4, 3, 1]); eq([antes.basePower, antes.coinPower, antes.coinAmount, antes.uses], [10, 11, 1, 3]);

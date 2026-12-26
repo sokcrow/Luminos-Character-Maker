@@ -20,6 +20,8 @@
       Object.assign(unit.characterBuild ||= {}, { classId: ficha.clase, classes, spellLoadout });
     } },
     { id: 'razas', nombre: 'Razas de D&D', poner(unit, ficha) { if (RAZAS[ficha.raza]) unit.raza = ficha.raza; } },
+    // Chill, Frozen, Shock, Corrosion, Poison, Decay y Radiance: la familia "elements" de js/status-library.js.
+    { id: 'elementos', nombre: 'Estados de elementos', poner(unit) { unit.familiasEstado = { ...(unit.familiasEstado || {}), elements: true }; } },
   ];
   const normalizar = elegidos => Object.fromEntries(LISTA.map(row => [row.id, elegidos?.[row.id] === true]));
   function aplicar(unit, ficha, elegidos) { const on = normalizar(elegidos); for (const row of LISTA) if (on[row.id]) row.poner(unit, ficha || {}); return unit; }

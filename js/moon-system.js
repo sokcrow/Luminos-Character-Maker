@@ -102,5 +102,14 @@
   }
   const enPanico = unit => activo(unit) && vivo(unit) && num(unit.sp) <= REGLAS.sanidad.panico;
 
-  return Object.freeze({ ESTADISTICAS, REGLAS, FORMAS, activo, puntos, rango, tope, puntosPorNivel, skill, ficha, startingSp, defensa, statusBonus, clashSpGain, danoFijo, presencia, caidas, enPanico });
+  // El Moon System usa los estados de Limbus. Una familia aparte solo entra si la partida la agregó a la unidad.
+  const familiaPermitida = (unit, familia) => !activo(unit) || familia !== 'elements' || unit.familiasEstado?.[familia] === true;
+  // Quita de una skill los estados que la partida no usa, para que tampoco salgan en su texto.
+  function limpiarSkill(unit, skill, familyOf) {
+    if (!activo(unit) || typeof familyOf !== 'function') return skill;
+    const pasan = rows => Array.isArray(rows) ? rows.filter(row => !row?.status || familiaPermitida(unit, familyOf(row.status))) : rows;
+    return { ...skill, effects: pasan(skill.effects), coins: Array.isArray(skill.coins) ? skill.coins.map(coin => coin?.effects ? { ...coin, effects: pasan(coin.effects) } : coin) : skill.coins };
+  }
+
+  return Object.freeze({ familiaPermitida, limpiarSkill, ESTADISTICAS, REGLAS, FORMAS, activo, puntos, rango, tope, puntosPorNivel, skill, ficha, startingSp, defensa, statusBonus, clashSpGain, danoFijo, presencia, caidas, enPanico });
 });
