@@ -25,9 +25,9 @@ assert.equal(pieces.targetAllowed(hold, { creatureType: 'beast' }), false);
 assert.equal(pieces.targetAllowed(hold, { creatureType: 'humanoid' }), true);
 
 const pattern = spell('hypnotic_pattern');
-assert.equal(pattern.saveOnly, true);
-assert.deepEqual([pattern.save.ability, pattern.save.threshold, pattern.atkWeight], ['wisdom', 16, 11]);
-assert.equal(pattern.failedSaveEffects[0].removalTrigger, 'damage');
+assert.deepEqual([pattern.saveOnly, pattern.areaCoins, pattern.noDamage, pattern.atkWeight], [undefined, true, true, 11], 'same Coins as a Skill, over an area');
+assert.deepEqual([pattern.basePower, pattern.coinPower], [10, 13]);
+assert.equal(pattern.effects[0].removalTrigger, 'damage');
 
 const shield = spell('shield');
 assert.deepEqual([shield.reaction, shield.targetSide, shield.coinPower], ['before_hit', 'self', 26]);

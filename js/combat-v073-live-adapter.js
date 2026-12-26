@@ -296,6 +296,12 @@
     return Math.max(1, Math.trunc(finite(skill.coinAmount ?? skill.coin_amount ?? skill.coinCount ?? skill.coin_count ?? (typeof skill.coins === 'number' ? skill.coins : null), 1) || 1));
   }
 
+  // The Skill editor saves an inverse Coin as a positive number marked "negative": each Head subtracts it.
+  function signedCoinPower(skill = {}) {
+    const power = finite(skill.coinPower ?? skill.coin_power, 0) || 0;
+    return normalizeId(skill.coinType || skill.coin_type) === "negative" ? -Math.abs(power) : power;
+  }
+
   function normalizeSkill(id, skill = {}) {
     const kindRaw = normalizeId(skill.kind || skill.type || skill.actionType || "skill");
     const defenseTypes = new Set(["defense", "guard", "evade", "counter", "clashableguard", "clashablecounter", "clashable_guard", "clashable_counter"]);
@@ -313,7 +319,7 @@
       name: clean(skill.name || skill.nombre || id) || id,
       kind,
       basePower: finite(skill.basePower ?? skill.base_power, 0) || 0,
-      coinPower: finite(skill.coinPower ?? skill.coin_power, 0) || 0,
+      coinPower: signedCoinPower(skill),
       coinAmount: coinAmount(skill),
       coinType: clean(skill.coinType || skill.coin_type || "positive") || "positive",
       sinAffinity: affinity,

@@ -3465,6 +3465,7 @@ function unitCombatAnchor(unit){
 }
 function applyUnitCombatOffset(unit,dx,dy,{active=false,duration=480}={}){
   if(!unit)return;
+  const travel=Math.hypot((Number(dx)||0)-(Number(unit.combatOffsetX)||0),(Number(dy)||0)-(Number(unit.combatOffsetY)||0));
   unit.combatOffsetX=Number(dx)||0;
   unit.combatOffsetY=Number(dy)||0;
   const token=$(`token-${unit.id}`);
@@ -3474,7 +3475,8 @@ function applyUnitCombatOffset(unit,dx,dy,{active=false,duration=480}={}){
   token.style.setProperty('--combat-move-ms',`${Math.max(80,Number(duration)||480)}ms`);
   token.classList.add('combat-positioned');
   token.classList.toggle('clash-moving',Boolean(active));
-  window.LuminousCombatStage073?.refreshUnit(unit)
+  window.LuminousCombatStage073?.refreshUnit(unit);
+  window.LuminousCombatHudMotion073?.walk?.(unit.id,travel,Math.max(80,Number(duration)||480))
 }
 function markUnitCombatActive(unit,active=true){
   const token=$(`token-${unit?.id}`);
@@ -3521,6 +3523,7 @@ function moveEntryForAction(entry){
 }
 function clearTurnCombatPositions(){
   Object.values(combatData).forEach(unit=>{
+    window.LuminousCombatHudMotion073?.walk?.(unit.id,Math.hypot(Number(unit.combatOffsetX)||0,Number(unit.combatOffsetY)||0),480);
     unit.combatOffsetX=0;
     unit.combatOffsetY=0;
     const token=$(`token-${unit.id}`);
@@ -6226,6 +6229,10 @@ const CLASH_MOTION=Object.freeze({
   hitMinGap:76
 });
 function wait(ms,visual){const delay=roundRunning?(window.LuminousCombatAudiovisual073?.duration(ms)??ms):ms;return visual?.wait?visual.wait(delay):new Promise(resolve=>setTimeout(resolve,delay))}
+// A closing pause overlaps the notice time of the next movement, so waiting for the network adds no dead time.
+function tailWait(ms,visual){return wait(Math.max(40,ms-(Number(window.LuminousCombatPlaybackSync?.leadMs?.())||0)),visual)}
+// Long Clashes speed up: each exchange is a little shorter than the previous one.
+let clashPace=1;
 async function playTurnTransition(turnNumber,{initial=false}={}){
   const game=$('game-container'),
         overlay=$('turn-transition'),
@@ -6506,7 +6513,7 @@ function clashData(plan){
   return{
     name:data.name||'Skill',
     basePower:Number(data.basePower)||0,
-    coinPower:Number(data.coinPower)||0,
+    coinPower:String(data.coinType||'').toLowerCase()==='negative'?-Math.abs(Number(data.coinPower)||0):Number(data.coinPower)||0,
     coinAmount:Math.max(1,Math.trunc(Number(data.coinAmount)||1)),
     finalPowerBonus:(Number(plan?.finalPowerBonus)||0)+universalHelpBonusForPlan(plan),
     grappleCheck:Boolean(data.grappleCheck),
@@ -6683,7 +6690,7 @@ function clashForecastCoinAssetsMarkup(data){
 }
 function clashForecastLiveSkillHudMarkup(data,{enemy=false,damagePct=0}={}){
   const clash=clashData({data}),side=enemy?'right':'left',base=Number(clash.basePower)||0,cp=Number(clash.coinPower)||0,sinColor=clash.sinColor||'#555555';
-  return `<div class="clash-forecast-hud-wrap">${clashForecastDamagePercentMarkup(damagePct)}<div class="clash-float-hud clash-forecast-skill-hud clash-side-${side} open" style="--clash-sin:${sinColor};--clash-main:${sinColor};--clash-dark:${sinColor}" aria-hidden="false">
+  return `<div class="clash-forecast-hud-wrap">${clashForecastDamagePercentMarkup(damagePct)}<div class="clash-float-hud clash-forecast-skill-hud clash-side-${side}${cp<0?' inverse-coins':''} open" style="--clash-sin:${sinColor};--clash-main:${sinColor};--clash-dark:${sinColor}" aria-hidden="false">
     <div class="clash-float-coins">${clashForecastCoinAssetsMarkup(data)}</div>
     <div class="clash-float-ribbon"><span class="clash-float-name">${htmlEscape(data?.name||'Skill')}</span></div>
     <div class="clash-float-power-shell">
@@ -6910,6 +6917,7 @@ function setFloatingClashHud(entry,remaining,resultPower=null,coinResults=null,c
   if(effectsScroll)effectsScroll.innerHTML=clashForecastEffectsMarkup(sourceData);
   if(power)power.textContent=Number.isFinite(resultPower)?resultPower:data.basePower;
   if(coinPower)coinPower.textContent=`${data.coinPower>=0?'+':''}${data.coinPower}`;
+  hud.classList.toggle('inverse-coins',data.coinPower<0);
   if(defenseIcon){
     const iconUrl = isDefenseSkill(entry.plan?.data) ? (entry.plan?.data?.iconUrl || COMBAT_ICONS?.defense || '') : '';
     defenseIcon.innerHTML = iconUrl ? `<img src="${iconUrl}" alt="">` : '';
@@ -6976,7 +6984,7 @@ function combatStepRuntime(){
         rollCoin=async(container,coin,onResolved,visual)=>{
           if(!container)return;
           await window.LuminousCoinEngine.runAnimatedRoll({document,container,coinCount:1,base:0,
-            headsChance:50,intervalMs:window.LuminousCombatAudiovisual073?.duration(COMBAT_PACE.coinInterval)??COMBAT_PACE.coinInterval,auto:true,silent:true,
+            headsChance:50,intervalMs:(window.LuminousCombatAudiovisual073?.duration(COMBAT_PACE.coinInterval)??COMBAT_PACE.coinInterval)*clashPace,auto:true,silent:true,
             resolvedCoins:[coin],onCoinResolved:event=>{if(visual?.isActive()!==false)onResolved?.(event)}})
         };
   const names=['coinHeadsChanceForUnit','clashLevelPowerBonus','clashableDefenseLevelPowerBonus','statusAttackPowerModifier','statusClashPowerModifier',
@@ -7018,11 +7026,11 @@ function combatStepRuntime(){
       async actionApproach(entry,mode,visual){
         moveEntryForAction(entry);
         if(!timelineResolutionActive&&entry.ownerId===PLAYER_ID)focusCombatCameraOnPlayer();
-        await wait(mode==='counter'?220:COMBAT_PACE.cameraSettle,visual);
+        await tailWait(mode==='counter'?220:COMBAT_PACE.cameraSettle,visual);
         visual?.check();
         setFloatingClashHud(entry,Math.max(1,Number(entry.plan?.data?.coinAmount)||1))
       },
-      wait:(key,visual)=>wait(COMBAT_PACE[key],visual),
+      wait:(key,visual)=>tailWait(COMBAT_PACE[key],visual),
       powerStart(entry,count,power){
         const hud=setFloatingClashHud(entry,count,power),strip=prepareFloatingClashRoll(entry,count),hosts=[];
         if(strip){strip.replaceChildren();for(let i=0;i<count;i++){const node=document.createElement('span');strip.appendChild(node);hosts.push(node)}}
@@ -7055,14 +7063,14 @@ function combatStepRuntime(){
         hitHosts.delete(hostKey(entry))
       },
       hitMotion:(entry,targetId,...context)=>animateHitMotion(entry,targetId,context.at(-1)),
-      async clashStart(a,b,ra,rb,visual){if(window.LuminousCombatLiveMode===true)setTimelineVisualFocus([a.ownerId,b.ownerId]);moveClashUnitsToMidpoint(a,b);setFloatingClashHud(a,ra);setFloatingClashHud(b,rb);await wait(COMBAT_PACE.clashApproach,visual)},
-      async clashContact(a,b,count,visual){showClashCount(a,b,count);await animateClashContact(a,b,visual)},
+      async clashStart(a,b,ra,rb,visual){if(window.LuminousCombatLiveMode===true)setTimelineVisualFocus([a.ownerId,b.ownerId]);moveClashUnitsToMidpoint(a,b);setFloatingClashHud(a,ra);setFloatingClashHud(b,rb);clashPace=1;await tailWait(COMBAT_PACE.clashApproach,visual)},
+      async clashContact(a,b,count,visual){clashPace=Math.max(.6,1-.1*(count-1));showClashCount(a,b,count);await animateClashContact(a,b,visual)},
       async clashOutcome(a,b,winner,ra,rb,rollA,rollB,visual){
         setFloatingClashHud(a,ra,rollA.power,rollA.coins);setFloatingClashHud(b,rb,rollB.power,rollB.coins);
-        await animateClashOutcome(a,b,winner,visual);await wait(winner==='tie'?COMBAT_PACE.tieResult:COMBAT_PACE.clashResult,visual)
+        await animateClashOutcome(a,b,winner,visual);await tailWait((winner==='tie'?COMBAT_PACE.tieResult:COMBAT_PACE.clashResult)*clashPace,visual)
       },
-      async clashDefeat(winner,loser,visual){await wait(COMBAT_PACE.spAward,visual);visual?.check();await animateClashDefeat(winner,loser,visual);visual?.check();closeFloatingClashHud(loser)},
-      async clashEnd(a,b,winner,visual){await wait(250,visual);visual?.check();closeFloatingClashHud(a);closeFloatingClashHud(b);hideClashCount(a,b);settleClashUnits(a,b);await wait(COMBAT_PACE.returnFromClash,visual)},
+      async clashDefeat(winner,loser,visual){clashPace=1;await wait(COMBAT_PACE.spAward,visual);visual?.check();await animateClashDefeat(winner,loser,visual);visual?.check();closeFloatingClashHud(loser)},
+      async clashEnd(a,b,winner,visual){await wait(250,visual);visual?.check();closeFloatingClashHud(a);closeFloatingClashHud(b);hideClashCount(a,b);settleClashUnits(a,b);clashPace=1;await tailWait(COMBAT_PACE.returnFromClash,visual)},
       async guardEnd(entry,visual){await wait(COMBAT_PACE.totalHold,visual);visual?.check();closeFloatingClashHud(entry)},
       async evadeEnd(entry,...context){const visual=context.at(-1);await wait(280,visual);visual?.check();closeFloatingClashHud(entry)}
     }});
@@ -7581,7 +7589,7 @@ async function resolveUnopposedCoinAction(entry){
     if(!isRangeAction(entry.plan))token.classList.add('combat-positioned')
   }
   if(!timelineResolutionActive&&entry.ownerId===PLAYER_ID)focusCombatCameraOnPlayer();
-  await wait(COMBAT_PACE.actionGap)
+  await tailWait(COMBAT_PACE.actionGap)
 }
 
 function isEvadePlan(plan){
@@ -7768,37 +7776,37 @@ async function executeQueueEntryRules(entry,queue,resolvedKeys){
     if(state&&state.checkResolvedRound!==round)await resolveGrappleTurnCheck(state);
     else await wait(120);
     setExecutingSlot(slot,false);
-    await wait(COMBAT_PACE.actionGap);
+    await tailWait(COMBAT_PACE.actionGap);
     return
   }
   if(actionKey==='grapple'){
     resolvedKeys.add(key);
     await resolveGrappleAttempt(entry);
     setExecutingSlot(slot,false);
-    await wait(COMBAT_PACE.actionGap);
+    await tailWait(COMBAT_PACE.actionGap);
     return
   }
   if(actionKey==='help'){
     resolvedKeys.add(key);
     await resolveHelpAction(entry);
     setExecutingSlot(slot,false);
-    await wait(COMBAT_PACE.actionGap);
+    await tailWait(COMBAT_PACE.actionGap);
     return
   }
   if(actionKey==='calm'){
-    resolvedKeys.add(key);await resolveCalmAction(entry);setExecutingSlot(slot,false);await wait(COMBAT_PACE.actionGap);return
+    resolvedKeys.add(key);await resolveCalmAction(entry);setExecutingSlot(slot,false);await tailWait(COMBAT_PACE.actionGap);return
   }
   if(actionKey==='wake_up'){
-    resolvedKeys.add(key);await resolveWakeUpAction(entry);setExecutingSlot(slot,false);await wait(COMBAT_PACE.actionGap);return
+    resolvedKeys.add(key);await resolveWakeUpAction(entry);setExecutingSlot(slot,false);await tailWait(COMBAT_PACE.actionGap);return
   }
   if(actionKey==='liberate'){
-    resolvedKeys.add(key);await resolveLiberateAction(entry);setExecutingSlot(slot,false);await wait(COMBAT_PACE.actionGap);return
+    resolvedKeys.add(key);await resolveLiberateAction(entry);setExecutingSlot(slot,false);await tailWait(COMBAT_PACE.actionGap);return
   }
   if(actionKey==='retreat'){
-    resolvedKeys.add(key);markRetreatAction(entry);await wait(220);setExecutingSlot(slot,false);await wait(COMBAT_PACE.actionGap);return
+    resolvedKeys.add(key);markRetreatAction(entry);await wait(220);setExecutingSlot(slot,false);await tailWait(COMBAT_PACE.actionGap);return
   }
   if(actionKey==='escape'){
-    resolvedKeys.add(key);markEscapeAction(entry);await wait(220);setExecutingSlot(slot,false);await wait(COMBAT_PACE.actionGap);return
+    resolvedKeys.add(key);markEscapeAction(entry);await wait(220);setExecutingSlot(slot,false);await tailWait(COMBAT_PACE.actionGap);return
   }
 
   const clashPartner=findClashPartner(entry,queue,resolvedKeys);
@@ -7863,7 +7871,7 @@ async function executeQueueEntryRules(entry,queue,resolvedKeys){
   }
 
   setExecutingSlot(slot,false);
-  await wait(COMBAT_PACE.actionGap)
+  await tailWait(COMBAT_PACE.actionGap)
 }
 function applyEquipmentTurnStart(turnNumber=round){
   const authority=window.LuminousCombatAuthority073;
@@ -8943,6 +8951,7 @@ if(!window.LuminousCombatLiveMode)initializeCombatSurface();
     failedTextureCount:()=>Array.from(textureCache.values()).filter(t=>t.failed&&!t.blocked).length,
     blockedTextureCount:()=>Array.from(textureCache.values()).filter(t=>t.blocked).length,
     burst,
+    preload:url=>{requestTexture(url)},
     setEnabled(value){
       const next=Boolean(value);if(next===enabled){if(enabled)ensureFrame();return enabled}enabled=next;host.classList.toggle('webgl2-renderer-ready',enabled);if(!enabled){if(rafId){cancelAnimationFrame(rafId);rafId=0}host.classList.remove('webgl2-background-ready');document.querySelectorAll('.webgl2-texture-backed').forEach(el=>el.classList.remove('webgl2-texture-backed'))}else{if(bg?.ready)host.classList.add('webgl2-background-ready');ensureFrame()}return enabled
     }

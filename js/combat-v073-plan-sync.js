@@ -116,12 +116,15 @@
     const ctx=detail.ready===true?await waitForReadyContext(detail):context(detail);if(!ctx)return false;
     const pending=pendingReady(),intent=detail.readyIntentId?pending:null;
     if(detail.readyIntentId&&intent?.id!==detail.readyIntentId)return false;
+    const asked=Date.now();
     const [saved,current]=await Promise.all([
       ctx.s.db.ref(`${ROOT}/plannedActions/${ctx.owner}`).once('value').then(snapshot=>snapshot.val()||{}),
       ctx.s.db.ref(`${ROOT}/readyPlayers/${ctx.owner}`).once('value').then(snapshot=>snapshot.val()||{})
     ]);
     if(intent&&detail.recovering&&current.clientIntentId&&current.clientIntentId!==intent.id&&current.clientIntentId!==intent.previousIntentId){forgetReady(intent.id);return false;}
     if(intent&&pendingReady()?.id!==intent.id)return false;
+    // Before the first Turn there are no arrivals to measure; this round trip is the estimate.
+    const delayMs=global.LuminousCombatPlaybackSync?.delayMs?.()??Math.max(0,Date.now()-asked);
     const ready=Boolean(detail.ready);
     const reaction=ready && selectedEnchantmentReaction?.round===ctx.round
       ?selectedEnchantmentReaction.itemInstanceId:null;
@@ -134,7 +137,8 @@
       ...(intent||current.clientIntentId?{clientIntentId:intent?.id||current.clientIntentId}:{}),
       plannedSlots:ready?ctx.plans.filter(Boolean).length:0,
       ...(global.LuminousCombatPlayback && !global.LuminousCombatPlaybackCompatibility ? {playback:{schemaVersion:1,engineVersion:global.LuminousCombatPlayback.engineVersion,
-        ...(global.LuminousCombatPlayback.timelineVersion===1?{timelineVersion:1}:{})}} : {}),
+        ...(global.LuminousCombatPlayback.timelineVersion===1?{timelineVersion:1}:{}),
+        ...(global.LuminousCombatPlaybackSync?.delayMs?{delayMs}:{})}} : {}),
       targetIntents:targetIndex(ctx),
       ...(reaction?{enchantmentReactionItemInstanceId:reaction}:{}),
       updatedAt:global.firebase.database.ServerValue.TIMESTAMP,

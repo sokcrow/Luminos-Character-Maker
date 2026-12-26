@@ -45,8 +45,18 @@ export function icon(slug) {
 }
 export const slugFor = name => NAMES[name] ? name : name;
 
+const POSES = {
+  idle: [0, 0, 0, 0, 0],
+  walk1: [6, 16, -22, 24, -22, 0, -4], walk2: [6, -12, 20, -18, 20, 0, 0],
+  attack: [14, 46, 34, 26, -26, 14, 4], cast: [-4, -30, 112, 6, -8],
+  hit: [-15, 30, 40, -10, 14, -12, 6], guard: [-5, -26, -58, 12, -12, 0, 8],
+};
+export const GESTOS = Object.keys(POSES).filter(name => name !== 'idle');
+
 // Personajes de cuerpo entero, 360 x 520. dir -1 mira a la izquierda.
-export function sprite({ coat, dark, trim, shirt, hair, skin = '#e9c4a4', style = 'corto', prop = 'espada', eye = '#2b2027', dir = 1, legs = '#1f1b24', mask = false }) {
+export function sprite({ coat, dark, trim, shirt, hair, skin = '#e9c4a4', style = 'corto', prop = 'espada', eye = '#2b2027', dir = 1, legs = '#1f1b24', mask = false }, pose = 'idle') {
+  // Giros en grados: cuerpo, brazo con arma, brazo libre, pierna trasera y pierna delantera.
+  const [lean, front, back, legA, legB, dx = 0, dy = 0] = POSES[pose] || POSES.idle;
   const hairs = {
     corto: `<path d="M136 92Q132 40 184 36Q234 40 230 94Q222 74 208 68Q180 78 154 66Q142 76 136 92Z" fill="${hair}"/>`,
     largo: `<path d="M130 150Q116 40 184 34Q250 42 236 152Q228 118 226 82Q190 82 160 64Q144 84 142 116Z" fill="${hair}"/>`,
@@ -60,27 +70,32 @@ export function sprite({ coat, dark, trim, shirt, hair, skin = '#e9c4a4', style 
     maza: `<g transform="rotate(26 268 300)"><path d="M263 170H273V350H263Z" fill="#5a4132"/><circle cx="268" cy="150" r="27" fill="#777d88"/><path d="M268 112L276 126H260ZM268 188L276 174H260ZM230 150L244 142V158ZM306 150L292 142V158Z" fill="#9aa1ad"/></g>`,
     baston: `<g transform="rotate(10 272 300)"><path d="M268 120H276V420H268Z" fill="#4a3a4c"/><circle cx="272" cy="106" r="19" fill="${trim}"/><circle cx="266" cy="100" r="6" fill="#fff" opacity=".7"/></g>`,
   };
+  const guante = (x, y) => `<path d="M${x - 24} ${y - 26}H${x + 24}V${y + 12}Q${x} ${y + 34} ${x - 24} ${y + 12}Z" fill="#7d8795"/><path d="M${x - 24} ${y - 26}H${x + 24}V${y - 14}H${x - 24}Z" fill="${trim}"/><circle cx="${x}" cy="${y + 2}" r="8" fill="#ffb04d"/>`;
   const body = `
   <ellipse cx="184" cy="500" rx="104" ry="13" fill="#000" opacity=".35"/>
-  <path d="M146 336L138 492H176L186 356L198 492H236L224 336Z" fill="${legs}"/><path d="M134 480H178V500H124Q124 486 134 480ZM196 480H238Q250 486 250 500H196Z" fill="#15121a"/>
+  <g transform="rotate(${legA} 164 330)"><path d="M144 326L138 492H176L186 340Z" fill="${legs}"/><path d="M134 480H178V500H124Q124 486 134 480Z" fill="#15121a"/></g>
+  <g transform="rotate(${legB} 206 330)"><path d="M184 340L198 492H236L226 326Z" fill="${legs}"/><path d="M196 480H238Q250 486 250 500H196Z" fill="#15121a"/></g>
+  <g transform="rotate(${lean} 184 420)">
   <path d="M120 186Q92 330 74 432Q110 452 138 440L160 300L184 352L212 300L236 442Q268 450 300 428Q276 330 248 186Q216 160 184 164Q150 160 120 186Z" fill="${coat}"/>
   <path d="M160 300L138 440Q110 452 74 432L84 392Q112 412 134 402ZM212 300L236 442Q268 450 300 428L288 388Q262 408 240 402Z" fill="${dark}" opacity=".55"/>
   <path d="M164 166L184 300L206 166Q184 156 164 166Z" fill="${shirt}"/><path d="M164 166L152 184L178 268ZM206 166L218 184L192 268Z" fill="${trim}"/>
   <path d="M134 292H236V308H134Z" fill="#2c2027"/><path d="M174 288H196V312H174Z" fill="${trim}"/>
-  <path d="M122 188Q84 220 84 306Q88 322 104 320Q112 258 140 232Z" fill="${coat}"/><path d="M84 300H107V314H83Z" fill="${trim}"/><circle cx="95" cy="326" r="13" fill="${skin}"/>
-  ${props[prop]}
-  <path d="M246 188Q290 216 282 290Q276 306 260 300Q258 256 230 232Z" fill="${coat}"/><path d="M258 286H284V301H258Z" fill="${trim}"/><circle cx="270" cy="308" r="13" fill="${skin}"/>
+  <g transform="rotate(${back} 126 204)"><path d="M122 188Q84 220 84 306Q88 322 104 320Q112 258 140 232Z" fill="${coat}"/><path d="M84 300H107V314H83Z" fill="${trim}"/><circle cx="95" cy="326" r="13" fill="${skin}"/>${prop === 'guantes' ? guante(95, 322) : ''}</g>
+  <g transform="rotate(${front} 246 206)">${props[prop] || ''}
+  <path d="M246 188Q290 216 282 290Q276 306 260 300Q258 256 230 232Z" fill="${coat}"/><path d="M258 286H284V301H258Z" fill="${trim}"/><circle cx="270" cy="308" r="13" fill="${skin}"/>${prop === 'guantes' ? guante(270, 306) : ''}</g>
   <path d="M170 140H200V172Q184 186 170 172Z" fill="${skin}"/><path d="M170 152Q186 164 200 152V160Q186 172 170 162Z" fill="#000" opacity=".18"/>
   <path d="M142 88Q142 48 184 46Q228 48 226 90Q224 140 188 154Q146 140 142 88Z" fill="${skin}"/>
   ${mask ? `<path d="M144 104H226Q220 144 188 154Q150 142 144 104Z" fill="${dark}"/>` : `<path d="M182 134Q194 140 206 132" stroke="#8d5a4b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M199 104L206 120L196 121" stroke="#b98a70" stroke-width="2.5" fill="none"/>`}
   <path d="M168 98Q178 90 188 98L186 106Q178 110 170 106ZM206 98Q214 90 222 98L221 106Q214 110 207 106Z" fill="#fff"/><circle cx="181" cy="101" r="5" fill="${eye}"/><circle cx="216" cy="101" r="5" fill="${eye}"/><path d="M164 90L188 88M204 88L224 90" stroke="${style === 'capucha' ? dark : hair}" stroke-width="5" stroke-linecap="round"/>
-  ${hairs[style]}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="520" viewBox="0 0 360 520"><g ${dir < 0 ? 'transform="translate(360 0) scale(-1 1)"' : ''} stroke="#120d12" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">${body}</g></svg>`;
+  ${hairs[style]}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="520" viewBox="0 0 360 520"><g transform="translate(${dir < 0 ? 338 - dx : 22 + dx} ${54 + dy}) scale(${dir < 0 ? -.89 : .89} .89)" stroke="#120d12" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">${body}</g></svg>`;
 }
 export const SPRITES = {
   pierre: { coat: '#8c2f36', dark: '#4e1620', trim: '#d9b36a', shirt: '#f0e9dc', hair: '#2f2228', style: 'corto', prop: 'cuchillo' },
   angelo: { coat: '#2f4a7c', dark: '#182848', trim: '#e2d3a2', shirt: '#e9e2d2', hair: '#c9a15b', style: 'largo', prop: 'pincel' },
+  calipsys: { coat: '#3f5a52', dark: '#20322d', trim: '#e0a458', shirt: '#d9d2c4', hair: '#b8482f', style: 'largo', prop: 'guantes', skin: '#d9a987' },
   rufian: { coat: '#5d5147', dark: '#352d28', trim: '#a88b5a', shirt: '#7a6a58', hair: '#7c3a25', style: 'cresta', prop: 'maza', dir: -1, skin: '#d5a888' },
   acechador: { coat: '#33473f', dark: '#1a2722', trim: '#7ea08c', shirt: '#26332d', hair: '#1a2722', style: 'capucha', prop: 'espada', dir: -1, mask: true },
   ocultista: { coat: '#4b3263', dark: '#281a38', trim: '#b98be0', shirt: '#2c2036', hair: '#281a38', style: 'capucha', prop: 'baston', dir: -1, eye: '#8a3fc0' },
+  bruto: { coat: '#6a3a30', dark: '#3a1d18', trim: '#c9b27c', shirt: '#3b2a26', hair: '#2a1c18', style: 'corto', prop: 'maza', dir: -1, skin: '#c99a7a', legs: '#2d2420' },
 };

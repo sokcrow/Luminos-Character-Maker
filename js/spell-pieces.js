@@ -32,10 +32,10 @@
     hypnotic_pattern: {
       name: 'Hypnotic Pattern', nombre: 'Patrón Hipnótico', level: 3,
       classIds: ['bard', 'sorcerer', 'warlock', 'wizard'],
-      sin: 'lust', range: true, area: 'mod+slot', concentration: true,
-      save: { ability: 'wisdom', threshold: '8+mod' },
-      onFailedSave: [{ status: 'incapacitated', whileConcentrating: true, endsOnDamage: true }],
-      text: 'WIS Save {dc} para hasta {area} enemigos.<br>[Save Fail] Incapacitated mientras mantengas la Concentración. Se rompe si el objetivo recibe daño.',
+      sin: 'lust', damageType: 'Blunt', range: true, area: 'mod+slot', noDamage: true, concentration: true,
+      base: '2+mod', coin: 'slot*4+off/20',
+      onHit: [{ status: 'incapacitated', whileConcentrating: true, endsOnDamage: true }],
+      text: 'No hace daño. Alcanza hasta a {area} enemigos con la misma moneda.<br>[On Hit] Incapacitated mientras mantengas la Concentración. Se rompe si el objetivo recibe daño.',
     },
     shield: {
       name: 'Shield', nombre: 'Escudo', level: 1, classIds: ['sorcerer', 'wizard'],
@@ -115,7 +115,8 @@
       spell.failedSaveEffects = (sheet.onFailedSave || []).map(row => effect(null, row));
     } else {
       spell.basePower = Math.max(0, n(sheet.base)); spell.coinPower = n(sheet.coin);
-      spell.coinAmount = Math.max(1, n(sheet.coins || 1)); spell.coinType = 'positive';
+      spell.coinAmount = Math.max(1, n(sheet.coins || 1)); spell.coinType = spell.coinPower < 0 ? 'negative' : 'positive';
+      spell.areaCoins = area > 1;
     }
     const words = { uses, slot, area, dc: spell.save?.threshold ?? '' };
     spell.description = sheet.text.replace(/\{(\w+)\}/g, (_, word) => String(words[word] ?? ''));

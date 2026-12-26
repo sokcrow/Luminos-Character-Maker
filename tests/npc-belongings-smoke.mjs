@@ -86,7 +86,7 @@ const context = vm.createContext({ window: { LuminousNpcBelongings: api, Luminou
   syncActionSlotVisibility() {}, setSlotUnknown() {}, renderTargetArrows() {}, isUnitTargetable: u => u?.hp > 0,
   smartTargetForPlan: () => ({ targetId: 'opposing-player', targetSlotIndex: 0 }),
   entryKey: entry => `${entry.ownerId}:0`, combatStepRuntime: () => ({ emit: (...args) => events.push(args) }),
-  setExecutingSlot() {}, setStatus() {}, wait: async () => {}, findClashPartner: () => null,
+  setExecutingSlot() {}, setStatus() {}, wait: async () => {}, tailWait: async () => {}, findClashPartner: () => null,
   isSaveOnlySpellPlan: () => false, isSkillOrSpellPlan: () => false, isGuardPlan: () => false,
   isEvadePlan: () => false, isCounterPlan: () => false, isReactionSpellPlan: () => false,
   planTargetRule: () => 'ally', setCombatantHP() {}, setCombatantSP() {}, console });

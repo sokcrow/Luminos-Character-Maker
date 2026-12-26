@@ -146,6 +146,8 @@
       let power = Math.max(0, data.basePower + data.finalPowerBonus + (entry._counterReaction ?
         r.statusDefensePowerModifier(r.unit(entry.ownerId)) + r.conditionCounterPowerModifier(r.unit(entry.ownerId)) :
         r.statusAttackPowerModifier(r.unit(entry.ownerId))) + r.targetFinalPowerVulnerabilityBonus(target) - Math.max(0, Number(mitigationPenalty) || 0)), total = 0;
+      // Area Skills with Coins: every Coin also strikes the other chosen targets, with the same Power.
+      const extras = !heal && entry.plan?.data?.areaCoins ? [...new Set([entry.plan.targetId, ...(entry.plan.additionalTargets || []).map(row => row?.targetId)])].filter(id => id && id !== targetId) : [];
       const coins = [], first = Math.max(0, data.coinAmount - remaining);
       await show('hitsStart', entry, remaining);
       for (let index = 0; index < remaining; index++) {
@@ -185,6 +187,18 @@
         });
         if (!heal) await show('hitMotion', entry, targetId, outcome);
         else await show('healingMotion', entry, targetId, outcome);
+        for (const extraId of extras) {
+          if (!canOwnerAct(entry.ownerId) || !r.isUnitTargetable(r.unit(extraId))) continue;
+          const extra = mutate('HitResolved', entry, { unitId: extraId, coinIndex, side: coin.side, power: hit, heal: false, area: true }, () => {
+            const result = entry.plan?.data?.noDamage ? { finalDamage: 0, hpDamage: 0, absorbed: 0, critical: false, noDamage: true }
+              : r.damageCombatant(extraId, hit, { damageType: data.damageType, attackerId: entry.ownerId, skillData: { ...(entry.plan?.data || {}) } });
+            total += Number(result?.finalDamage) || 0;
+            r.triggerGettingHitStatuses(extraId, entry);
+            if (canOwnerAct(entry.ownerId)) r.applySkillStatusEffects(entry, extraId, '[On Hit]', { coinIndex, side: coin.side });
+            return result;
+          });
+          await show('hitMotion', entry, extraId, extra);
+        }
         if (!heal && canOwnerAct(entry.ownerId)) await r.triggerCounterAfterHit(targetId, entry.ownerId, entry);
         if (!canOwnerAct(entry.ownerId)) { cancelOwner(entry, coinIndex); break; }
         await show('wait', 'hitGap');

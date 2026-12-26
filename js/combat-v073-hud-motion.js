@@ -2,7 +2,7 @@
 (function(global){
   'use strict';
   if(global.LuminousCombatHudMotion073)return;
-  const state={mounted:false,animations:new Map(),generation:null,lastSequence:0,savedPresentation:null,statusFrame:null,refreshFrame:null};
+  const state={mounted:false,animations:new Map(),walks:new Map(),generation:null,lastSequence:0,savedPresentation:null,statusFrame:null,refreshFrame:null};
   const doc=global.document, byId=id=>doc?.getElementById(id), runtime=()=>global.LuminousCombat073;
   const units=()=>runtime()?.combatants?.()||{};
   const ui=()=>runtime()?.uiState?.()||{};
@@ -18,19 +18,51 @@
   function name(id){return canRead(id)?units()[id]?.name||'Combatiente':'Combatiente oculto';}
   function clearMotion(){
     for(const animation of state.animations.values())animation.cancel();state.animations.clear();
+    for(const id of [...state.walks.keys()])stopWalk(id);
     doc?.querySelectorAll('.sprite-img[data-combat-pose]').forEach(node=>node.removeAttribute('data-combat-pose'));
   }
   function stablePose(id){const unit=units()[id];return Number(unit?.hp)<=0?'defeated':Number(unit?.staggerStage)>0?'stagger':'idle';}
-  function pose(id,value,{transient=true}={}){
-    const img=byId(`sprite-${id}`);if(!img)return;
+  // Optional artwork per gesture: unit.poseSprites = {walk1,walk2,attack,cast,hit,guard}. Without it the idle sprite only moves.
+  function art(id,name,img=byId(`sprite-${id}`)){
+    if(!img)return;
+    const set=units()[id]?.poseSprites;if(!set&&!img.dataset.idleSrc)return;
+    if(!img.dataset.idleSrc)img.dataset.idleSrc=img.getAttribute('src')||'';
+    if(set&&!img.dataset.artReady){img.dataset.artReady='1';for(const url of Object.values(set))global.LuminousWebGL2Renderer?.preload?.(url);}
+    const next=set?.[name]||({cast:set?.attack,counter:set?.attack,evade:set?.walk2,stagger:set?.hit,defeated:set?.hit})[name]||img.dataset.idleSrc;
+    if(img.getAttribute('src')!==next)img.setAttribute('src',next);
+  }
+  // -1 when the unit's opponent is to its left. Used only to lean the drawing.
+  function toward(id,otherId){
+    const a=byId(`token-${id}`)?.getBoundingClientRect?.(),b=byId(`token-${otherId}`)?.getBoundingClientRect?.();
+    return a&&b&&a.left!==b.left?(b.left<a.left?-1:1):units()[id]?.faction==='enemy'?-1:1;
+  }
+  function stopWalk(id){const walk=state.walks.get(id);if(!walk)return;state.walks.delete(id);global.clearInterval(walk.timer);walk.animation?.cancel();}
+  // Steps last exactly as long as the displacement the engine already animates.
+  function walk(id,distance,duration){
+    const img=byId(`sprite-${id}`);stopWalk(id);
+    if(!img||!motion()||distance<24||duration<300||Number(units()[id]?.hp)<=0)return;
     state.animations.get(id)?.cancel();state.animations.delete(id);
-    img.dataset.combatPose=value;
-    global.LuminousWebGL2Renderer?.requestRender?.(450);
+    const steps=Math.max(2,Math.round(duration/170)),row={count:0};
+    img.dataset.combatPose='walk';art(id,'walk1',img);
+    if(typeof img.animate==='function')row.animation=img.animate(Array.from({length:steps*2+1},(_,i)=>({translate:i%2?'0px -9px':'0px 0px',scale:i%2?'1 1.02':'1.02 .98'})),{duration});
+    row.timer=global.setInterval(()=>{
+      if(++row.count<steps){art(id,row.count%2?'walk2':'walk1',img);return;}
+      stopWalk(id);const rest=stablePose(id);img.dataset.combatPose=rest;art(id,rest,img);global.LuminousWebGL2Renderer?.requestRender?.(200);
+    },duration/steps);
+    state.walks.set(id,row);global.LuminousWebGL2Renderer?.requestRender?.(duration+250);
+  }
+  function pose(id,value,{transient=true,facing=0}={}){
+    const img=byId(`sprite-${id}`);if(!img)return;
+    stopWalk(id);
+    state.animations.get(id)?.cancel();state.animations.delete(id);
+    img.dataset.combatPose=value;art(id,value,img);
+    global.LuminousWebGL2Renderer?.requestRender?.(600);
     if(!transient||!motion()||typeof img.animate!=='function')return;
-    const shift=value==='evade'?'0px -16px':value==='hit'?'0px 6px':value==='guard'?'0px 2px':'0px -5px';
-    const animation=img.animate([{translate:'0px 0px',scale:'1 1'},{translate:shift,scale:value==='hit'?'1.06 .92':'1 .96'},{translate:'0px 0px',scale:'1 1'}],{duration:value==='cast'?420:300,easing:'ease-out'});
+    const x=facing*(value==='hit'?-18:value==='evade'?-26:value==='attack'||value==='counter'?22:0);
+    const shift=value==='evade'?`${x}px -16px`:value==='hit'?`${x}px 6px`:value==='guard'?'0px 2px':`${x}px -5px`;
+    const animation=img.animate([{translate:'0px 0px',scale:'1 1'},{translate:shift,scale:value==='hit'?'1.06 .92':'1.04 .96'},{translate:'0px 0px',scale:'1 1'}],{duration:value==='cast'?520:value==='hit'?380:320,easing:'ease-out'});
     state.animations.set(id,animation);
-    animation.onfinish=()=>{if(state.animations.get(id)!==animation)return;state.animations.delete(id);img.dataset.combatPose=stablePose(id);};
+    animation.onfinish=()=>{if(state.animations.get(id)!==animation)return;state.animations.delete(id);const rest=stablePose(id);img.dataset.combatPose=rest;art(id,rest,img);};
   }
   function entryPose(entry){
     const d=entry?.plan?.data||{},kind=clean(d.defenseType||d.defenseKind||d.name||entry?.plan?.type).toLowerCase();
@@ -41,8 +73,11 @@
     if(options.quiet)return;
     const [a,b]=args;
     if(cue==='actionStart'||cue==='powerStart'||cue==='hitStart')pose(a?.ownerId,entryPose(a));
-    else if(cue==='clashStart'){pose(a?.ownerId,'attack');pose(b?.ownerId,'attack');}
-    else if(cue==='hitMotion'){pose(a?.ownerId,entryPose(a));pose(b,'hit');}
+    else if(cue==='clashStart'||cue==='clashContact'){for(const [own,other]of [[a,b],[b,a]])pose(own?.ownerId,entryPose(own),{facing:toward(own?.ownerId,other?.ownerId)});}
+    else if(cue==='clashOutcome'){const result=args[2];for(const [own,other,won]of [[a,b,result==='a'],[b,a,result==='b']])pose(own?.ownerId,won?entryPose(own):'hit',{facing:toward(own?.ownerId,other?.ownerId)});}
+    else if(cue==='clashDefeat')pose(b?.ownerId,'hit',{facing:toward(b?.ownerId,a?.ownerId)});
+    else if(cue==='spellResult')pose(a?.ownerId,'cast');
+    else if(cue==='hitMotion'){const facing=toward(a?.ownerId,b);pose(a?.ownerId,entryPose(a),{facing});pose(b,'hit',{facing:-facing});}
     else if(cue==='guardEnd')pose(a?.ownerId,'guard');
     else if(cue==='evadeEnd')pose(a?.ownerId,'evade');
     else if(cue==='clashEnd'){pose(a?.ownerId,stablePose(a?.ownerId),{transient:false});pose(b?.ownerId,stablePose(b?.ownerId),{transient:false});}
@@ -202,6 +237,6 @@
     if(global.MutationObserver&&byId('status'))new global.MutationObserver(refresh).observe(byId('status'),{childList:true,characterData:true,subtree:true});
     refresh();
   }
-  global.LuminousCombatHudMotion073=Object.freeze({state,compact,reduced,entryPose,canRead,event,cue,refresh,refreshTargets,layoutCommands,layoutCategory,placeClashHud,layoutClashForecast,statusViewportOffset,layoutStatusHud,scheduleStatusLayout,clearMotion,applyPreference,mount});
+  global.LuminousCombatHudMotion073=Object.freeze({walk,state,compact,reduced,entryPose,canRead,event,cue,refresh,refreshTargets,layoutCommands,layoutCategory,placeClashHud,layoutClashForecast,statusViewportOffset,layoutStatusHud,scheduleStatusLayout,clearMotion,applyPreference,mount});
   mount();
 })(window);

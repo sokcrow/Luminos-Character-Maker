@@ -6,7 +6,7 @@
   const state = { generation: null, consumer: null, ref: null, handler: null, eventCursor: 0, batchSeq: 0,
     connected: true, connectionRef: null, connectionHandler: null, offsetRef:null,offsetHandler:null,serverOffset:0,
     authority: null, starting: false, transmittedSnapshot: {}, recoveryButton:null, stagedUpdates:{}, presentationClock:null, viewerClock:null,
-    viewerRecoveryTimer:null, viewerRecoveryAttempts:0, viewerFinishTimer:null };
+    viewerRecoveryTimer:null, viewerRecoveryAttempts:0, viewerFinishTimer:null, arrivals:[] };
   const adapter = () => global.LuminousCombatLiveAdapter073?.state;
   const surface = () => global.LuminousCombatStepRuntime;
   const status = text => { const node = global.document?.getElementById?.('status'); if (node && node.textContent !== text) node.textContent = text; };
@@ -30,9 +30,31 @@
     return negotiate(ready, playerIds) && playerIds.every(id => ready[id].playback.timelineVersion === protocol().timelineVersion);
   }
   const serverNow = () => Date.now() + state.serverOffset;
+  // Every movement is announced leadMs before it is drawn, so that all screens draw it together.
+  // Each viewer reports with READY how late its orders arrived; the slowest one sets the next Turn's lead.
+  const DEFAULT_LEAD = 160, leadOf = data => Math.max(0, Number(data?.playback?.leadMs) || 120);
+  function leadFor(ready, playerIds) {
+    const delays = playerIds.map(id => ready?.[id]?.playback?.delayMs).filter(value => Number.isFinite(value) && value >= 0);
+    return delays.length ? Math.round(Math.min(500, Math.max(80, Math.max(...delays) + 50))) : DEFAULT_LEAD;
+  }
+  function leadMs() {
+    const data = state.authority?.state.current;
+    return data?.playback?.timelineVersion === 1 && state.authority?.state.runningLocal ? leadOf(data) : 0;
+  }
+  function noteArrival(value) {
+    try {
+      const events = JSON.parse(value.payload).events || [], timed = Object.values(events).filter(event => Number.isFinite(event?.timing?.playAt)).at(-1);
+      const delay = timed ? serverNow() - (timed.timing.playAt - leadOf(state.authority?.state.current)) : NaN;
+      if (delay >= 0 && delay < 3000) state.arrivals.push(delay);
+    } catch (_) {}
+  }
+  function delayMs() {
+    const rows = [...state.arrivals].sort((a, b) => a - b);
+    return rows.length ? Math.round(rows[Math.floor((rows.length - 1) * .9)]) : null;
+  }
   function resetPresentationClock(data = state.authority?.state.current) {
     state.presentationClock?.stop();
-    state.presentationClock = data?.playback?.timelineVersion === 1 ? protocol().createPresentationClock({ now: serverNow }) : null;
+    state.presentationClock = data?.playback?.timelineVersion === 1 ? protocol().createPresentationClock({ now: serverNow, leadMs: leadOf(data) }) : null;
   }
   function schedulePresentation(cue, args) {
     const current = state.authority?.state.current;
@@ -45,7 +67,7 @@
     return state.presentationClock.run(event.cue, event.timing, render);
   }
   async function drainPresentation() { await state.presentationClock?.drain(); }
-  async function seal(payload, { timeline = false } = {}) {
+  async function seal(payload, { timeline = false, leadMs: lead = null } = {}) {
     const a = state.authority, s = adapter();
     const encounterCandidate=`encounter-${global.crypto?.randomUUID?.()||`${session}-${Date.now()}`}`;
     // Share the encounter identity already used by loot/setup. Claim a missing
@@ -59,6 +81,7 @@
       payload.id = `${payload.encounterId}-${payload.round}-${payload.seed}-${session}`;
       payload.playback = { schemaVersion: 1, engineVersion: protocol().engineVersion, session, generation: payload.id };
       if (timeline) payload.playback.timelineVersion = protocol().timelineVersion;
+      if (timeline && Number.isFinite(lead)) payload.playback.leadMs = lead;
       if (current?.encounterId===payload.encounterId&&Number(current?.round) >= payload.round && ['sealed', 'running', 'complete'].includes(current?.phase)) return;
       return {...raw,authority:{...(raw.authority||{}),current:payload},estado:{...(typeof raw.estado==='object'?raw.estado:{}),eventAuthority:'combat-event-runtime-v1',encounterId:payload.encounterId,phase:'COMBAT_SEALED',active:true,round:payload.round}};
     });
@@ -275,7 +298,8 @@
       a.state.runningLocal = true;
       const shouldPresent = createPresentationGate();
       const scheduled = data.playback.timelineVersion === protocol().timelineVersion;
-      state.viewerClock = scheduled ? protocol().createPresentationClock({ now: serverNow }) : null;
+      state.viewerClock = scheduled ? protocol().createPresentationClock({ now: serverNow, leadMs: leadOf(data) }) : null;
+      state.arrivals = [];
       const viewerClock = state.viewerClock;
       surface().beginPlayback(data.round);
       if(data.initialStateJson&&!checkpoint)a.applySnapshot(JSON.parse(data.initialStateJson));
@@ -350,6 +374,7 @@
         const consumer = state.consumer;
         if (!consumer) return;
         const cursor = consumer.cursor();
+        noteArrival(snapshot.val());
         Promise.resolve(consumer.receive(snapshot.val())).then(() => {
           if (state.consumer === consumer && consumer.cursor() > cursor) state.viewerRecoveryAttempts = 0;
         }).catch(error => scheduleViewerRecovery(data.id, error));
@@ -387,7 +412,7 @@
   }
   global.LuminousCombatPlaybackSync = Object.freeze({ ROOT, state, session, enabled, negotiate, seal, assertOwner,
     beginUpdates, batchUpdates, observe, start, stop, recover, refreshRecoveryControl,stageUpdates,commitUpdates,disconnectConsumer,createPresentationGate,
-    canSchedule, schedulePresentation, presentScheduled, drainPresentation });
+    canSchedule, leadFor, leadMs, delayMs, schedulePresentation, presentScheduled, drainPresentation });
   global.addEventListener('luminous:combat073-hydrated', () => {
     const a = state.authority, data = a?.state.current;
     if (enabled(data) && data.phase === 'complete' && data.checkpoint?.combatants && !a.state.runningLocal) {

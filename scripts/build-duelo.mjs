@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { icon, sprite, SPRITES } from './duelo-arte.mjs';
+import { icon, sprite, SPRITES, GESTOS } from './duelo-arte.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.resolve(process.argv[2] || path.join(ROOT, 'dist-duelo'));
 if (OUT === ROOT) throw new Error('La salida no puede ser el repo.');
@@ -34,8 +34,10 @@ for (const m of (source.match(/COMBAT_ICONS=\{.*/)?.[0] || '').matchAll(/(\w+):'
 for (const m of source.matchAll(/\b(SLASH|PIERCE|BLUNT):'(https[^']+)'/g)) known[m[2]] = m[1].toLowerCase();
 for (const m of source.matchAll(/(HEAD|TAIL)_SRC = "([^"]+)"/g)) known[m[2]] = `coin_${m[1].toLowerCase()}`;
 for (const m of source.matchAll(/stagger-ui-image" src="([^"]+)"/g)) known[m[1]] = 'stagger';
+// Los iconos van dentro de cada archivo; la página admite pocos archivos sueltos.
+const inline = slug => `data:image/svg+xml,${encodeURIComponent(icon(slug)).replace(/[()']/g, c => `%${c.charCodeAt(0).toString(16)}`)}`;
 const REMOTE = /https:\/\/(?:imgur\.com|i\.imgur\.com|limbuscompany\.wiki\.gg)\/[^"'`)\s<>\\]+/g;
-const local = text => text.replace(REMOTE, url => { const slug = known[url] || 'otro'; used.set(slug, true); return `arte/${slug}.svg`; }).replace(/\?v=[A-Za-z0-9._-]+/g, '')
+const local = text => text.replace(REMOTE, url => { const slug = known[url] || 'otro'; used.set(slug, true); return inline(slug); }).replace(/\?v=[A-Za-z0-9._-]+/g, '')
   .replace(/\{[^{}]*apiKey\s*:[^{}]*\}/g, '{}');
 
 let html = await viewer();
@@ -46,9 +48,11 @@ html = html.replace(/<script src="https:\/\/www\.gstatic\.com\/firebasejs[^"]*">
 if (!html.includes('conexion.js')) html = html.replace(/<!doctype html>/i, '$&\n<script src="conexion.js"></script>');
 write('visor.html', local(html));
 for (const file of files) write(file, /\.(js|css)$/.test(file) ? local(read(file)) : read(file));
-for (const slug of used.keys()) write(`arte/${slug}.svg`, icon(slug));
-for (const [name, look] of Object.entries(SPRITES)) write(`arte/${name}.svg`, sprite(look));
-for (const file of ['index.html', 'servidor.js', 'datos.js', 'conexion.js', 'mesa.js']) write(file, read(`pruebas/duelo/${file}`));
+for (const [name, look] of Object.entries(SPRITES)) {
+  write(`arte/${name}.svg`, sprite(look));
+  for (const pose of GESTOS) write(`arte/${name}-${pose}.svg`, sprite(look, pose));
+}
+for (const file of ['index.html', 'servidor.js', 'datos.js', 'conexion.js', 'piloto.js', 'mesa.js']) write(file, read(`pruebas/duelo/${file}`));
 
 const all = fs.readdirSync(OUT, { recursive: true, withFileTypes: true }).filter(row => row.isFile()).map(row => path.join(row.parentPath, row.name));
 const bad = all.filter(file => /AIzaSy|limbuscompany\.wiki|imgur\.com|firebaseio\.com/.test(fs.readFileSync(file, 'utf8')));

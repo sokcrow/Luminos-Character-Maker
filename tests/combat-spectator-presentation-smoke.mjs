@@ -10,7 +10,7 @@ const c=vm.createContext({console,Math,JSON,Map,Set,Promise,setTimeout,clearTime
   setTimelineVisualFocus:ids=>focus.push([...ids]),timelineParticipantsForEntries:rows=>[...new Set(rows.flatMap(r=>[r.ownerId,r.plan?.targetId]).filter(Boolean))],
   moveClashUnitsToMidpoint:(a,b)=>moves.push(['clash',a.ownerId,b.ownerId]),
   moveEntryForAction:e=>moves.push(['approach',e.ownerId]),focusCombatCameraOnPlayer:()=>{throw Error('Spectator must not focus their own character')},
-  wait:async ms=>holds.push(ms),COMBAT_PACE:{cameraSettle:520,clashApproach:610,actionGap:100},
+  wait:async ms=>holds.push(ms),tailWait:async ms=>holds.push(ms),COMBAT_PACE:{cameraSettle:520,clashApproach:610,actionGap:100},
   setFloatingClashHud:(e,n)=>huds.push([e.ownerId,n]),markEntryStarted(){},
   clashData:p=>p.data,resolveRemainingCoinHits:async()=>{},closeFloatingClashHud(){},
   $:()=>null,isRangeAction:()=>false,addEventListener(){},

@@ -238,7 +238,7 @@
     global.LuminousCombatSlotDeck073?.validatePlans(aiPlans);
     const seed=makeSeed(round);let payload={schemaVersion:1,engineVersion:'0.7.3-authority.9-step-rng',round,phase:'sealed',seed,authorityUid:s.uid,planningWitness,plans:clone(plans||{}),aiPlans,defensiveReactions,createdAt:serverTime(),checkpoint:null};
     if(global.LuminousCompendiumProgressLive)payload.compendiumDamage=await global.LuminousCompendiumProgressLive.damageSnapshot(s.db,runtime()?.combatants?.()||{});
-    if(playback()?.negotiate(ready,memberIds))payload=await playback().seal(payload,{timeline:playback().canSchedule?.(ready,memberIds)===true});
+    if(playback()?.negotiate(ready,memberIds))payload=await playback().seal(payload,{timeline:playback().canSchedule?.(ready,memberIds)===true,leadMs:playback().leadFor?.(ready,memberIds)});
     if(!payload.playback){
       const sealed=await global.LuminousCombatSession.updateRoot(s.db,raw=>{
         if(!global.LuminousCombatSession.canSeal(raw,payload)||['sealed','running'].includes(raw.authority?.current?.phase))return;
