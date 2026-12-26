@@ -6227,7 +6227,7 @@ const COMBAT_PACE=Object.freeze({
   hitGap:460,
   totalHold:760,
   returnFromClash:650,
-  actionGap:360,
+  actionGap:140, // el regreso ya da el respiro; más pausa se siente como traba
   turnEnd:850
 });
 const CLASH_MOTION=Object.freeze({
@@ -7982,7 +7982,9 @@ async function startRound(){
   game.classList.add('round-running');
   timelineResolutionActive=true;
   setCameraFocus('full',false);
-  await wait(COMBAT_PACE.cameraSettle);
+  // En vivo nadie espera a la cámara: se abre mientras los personajes ya caminan al choque.
+  // Antes todas las pantallas se quedaban quietas este medio segundo, con el turno ya calculado.
+  await wait(window.LuminousCombatLiveMode?90:COMBAT_PACE.cameraSettle);
 
   if(!recovered?.eventCursor)window.LuminousUnitIndependentActions?.runAiPhase('before_actions',{round,units:Object.values(combatData),mutate:combatStepRuntime().mutate});
   if(!recovered){const prepared=window.LuminousUnitUniversalActionRuntime.prepare(combatData,universalPlansByUnit(),{round});if(!prepared.ok)throw new Error('Las acciones universales del turno no son válidas. Revisa las acciones y sus objetivos.');for(const [id,ledger]of Object.entries(prepared.ledgers))combatData[id].universalActionPhaseLedger=ledger;}
