@@ -16,7 +16,7 @@
     scorching_ray: {
       name: 'Scorching Ray', nombre: 'Rayo Abrasador', level: 2, classIds: ['sorcerer', 'wizard'],
       sin: 'wrath', element: 'fire', damageType: 'Pierce', range: true,
-      base: '2+mod', coin: 'slot*5+off/25', uses: '1+slot',
+      base: '2+mod', coin: 'slot*5+off/25', uses: '1+slot', moon: { forma: 'muchas' },
       onHit: [{ status: 'burn', potency: 'slot', count: 'slot' }],
       text: 'Lanza {uses} rayos contra el mismo objetivo. Si gana el Clash, dispara el resto.<br>[On Hit] Inflict {slot} Burn y {slot} Burn Count.',
     },
@@ -24,7 +24,7 @@
       name: 'Hold Person', nombre: 'Inmovilizar Persona', level: 2,
       classIds: ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'],
       sin: 'sloth', damageType: 'Blunt', range: true, onlyCreature: 'humanoid',
-      base: '2+mod', coin: 'slot*7+off/20', uses: 'slot-1', noDamage: true, concentration: true,
+      base: '2+mod', coin: 'slot*7+off/20', uses: 'slot-1', moon: { forma: 'pocas' }, noDamage: true, concentration: true,
       onClashWin: [{ status: 'paralyzed', timing: 'next_turn', whileConcentrating: true }],
       onHit: [{ status: 'paralyzed', timing: 'next_turn', whileConcentrating: true }],
       text: 'Solo humanoides. No hace daño.<br>[Clash Win] o [On Hit]: el objetivo queda Paralyzed desde el siguiente turno, mientras mantengas la Concentración.',
@@ -33,14 +33,14 @@
       name: 'Hypnotic Pattern', nombre: 'Patrón Hipnótico', level: 3,
       classIds: ['bard', 'sorcerer', 'warlock', 'wizard'],
       sin: 'lust', damageType: 'Blunt', range: true, area: 'mod+slot', noDamage: true, concentration: true,
-      base: '2+mod', coin: 'slot*4+off/20',
+      base: '2+mod', coin: 'slot*4+off/20', moon: { forma: 'medias', area: 'slot' },
       onHit: [{ status: 'incapacitated', whileConcentrating: true, endsOnDamage: true }],
       text: 'No hace daño. Alcanza hasta a {area} enemigos con la misma moneda.<br>[On Hit] Incapacitated mientras mantengas la Concentración. Se rompe si el objetivo recibe daño.',
     },
     shield: {
       name: 'Shield', nombre: 'Escudo', level: 1, classIds: ['sorcerer', 'wizard'],
       sin: 'pride', target: 'self', reaction: 'before_hit',
-      base: '1+mod', coin: 'slot*25+def/20',
+      base: '1+mod', coin: 'slot*25+def/20', moon: { base: '10', coin: 'slot*15' },
       text: 'Reacción. Ocupa este Slot y espera.<br>[Before Getting Hit] Tira la moneda y gana esa cantidad como escudo hasta el fin del turno. Si nadie te golpea, no gasta el espacio.',
     },
   };
@@ -99,7 +99,10 @@
     const effect = (trigger, row) => ({ ...(trigger ? { trigger } : {}), target: row.target || 'target', type: 'status', status: row.status,
       potency: Math.max(0, n(row.potency)), count: Math.max(0, n(row.count)), timing: row.timing || 'immediate',
       ...(row.whileConcentrating ? { durationType: 'concentration' } : {}), ...(row.endsOnDamage ? { removalTrigger: 'damage' } : {}) });
-    const area = Math.max(1, sheet.area ? n(sheet.area) : 1), uses = Math.max(1, sheet.uses ? n(sheet.uses) : 1);
+    // En el Moon System un hechizo es una skill más: truco o nivel 1 es skill I, 2 o 3 es II, 4 o más es III.
+    const reglas = unit.moon ? global.LuminosMoonSystem : null, moon = reglas ? sheet.moon || {} : null;
+    const forma = moon?.forma ? reglas.skill(slot <= 1 ? 1 : slot <= 3 ? 2 : 3, moon.forma, vars.level) : null;
+    const areaText = moon?.area || sheet.area, area = Math.max(1, areaText ? n(areaText) : 1), uses = forma ? 1 : Math.max(1, sheet.uses ? n(sheet.uses) : 1);
     const spell = {
       id: key, spellId: key, name: sheet.name, nombre: sheet.nombre, kind: 'spell', pieces: VERSION,
       level: sheet.level, spellLevel: sheet.level, slotLevel: slot, cantrip: sheet.level === 0, classIds: [...sheet.classIds], classId,
@@ -114,11 +117,11 @@
       spell.save = { ability: sheet.save.ability, threshold: n(sheet.save.threshold), coinCount: 5, coinPower: 4 };
       spell.failedSaveEffects = (sheet.onFailedSave || []).map(row => effect(null, row));
     } else {
-      spell.basePower = Math.max(0, n(sheet.base)); spell.coinPower = n(sheet.coin);
-      spell.coinAmount = Math.max(1, n(sheet.coins || 1)); spell.coinType = spell.coinPower < 0 ? 'negative' : 'positive';
+      spell.basePower = forma?.basePower ?? Math.max(0, n(moon?.base ?? sheet.base)); spell.coinPower = forma?.coinPower ?? n(moon?.coin ?? sheet.coin);
+      spell.coinAmount = forma?.coinAmount ?? Math.max(1, n(sheet.coins || 1)); spell.coinType = spell.coinPower < 0 ? 'negative' : 'positive';
       spell.areaCoins = area > 1;
     }
-    const words = { uses, slot, area, dc: spell.save?.threshold ?? '' };
+    const words = { uses: forma?.coinAmount ?? uses, slot, area, dc: spell.save?.threshold ?? '' };
     spell.description = sheet.text.replace(/\{(\w+)\}/g, (_, word) => String(words[word] ?? ''));
     return spell;
   }

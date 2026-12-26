@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Combate de prueba de Luminos</title>
-<meta name="claude:search" content="Combate de prueba de Luminos: combate por turnos con monedas, choques y sanidad, con la pantalla del DM y las de 3 jugadores a la vez. Se puede mirar una simulación o jugar con Pierre, Angelo o Calipsys en el celular. Mide FPS y la diferencia entre pantallas. Fondo oscuro con detalles dorados.">
+<meta name="claude:search" content="Combate de prueba de Luminos: Moon System con skills de 3 niveles, monedas, choques y sanidad. Al crear la partida se prenden o apagan los hechizos y las razas de D&amp;D, y se reparten cinco estadísticas. Pantalla del DM y de 3 jugadores a la vez, simulada o jugable en el celular.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--fondo:#140d13;--alto:#21161f;--tinta:#f0e6d6;--suave:#b9a9ab;--oro:#d6b168;--vino:#8c2f36;--linea:#4a3640}
@@ -54,6 +54,19 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--oro)}
 .fuerte{background:var(--vino);border-color:#c4636b;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--linea)}
+fieldset{margin:0;padding:6px 14px 14px;border:1px solid var(--linea);border-radius:12px;background:#1b1219}
+legend{padding:0 8px;font-size:20px;font-weight:700}
+.modulo{align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linea)}
+.modulo input{flex:none;margin:2px 0 0;width:26px;height:26px}
+.modulo small{display:block;font-size:15px;line-height:1.4;color:var(--suave)}
+summary{min-height:44px;padding:10px 0;font-weight:700;cursor:pointer}
+#reparto{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;padding-top:12px}
+#reparto h3{font-size:18px;display:flex;justify-content:space-between;gap:8px}
+#reparto h3 small{font-size:14px;font-weight:400;color:var(--suave)}
+.punto{display:grid;grid-template-columns:1fr 44px 28px 44px;align-items:center;gap:6px;margin-top:6px}
+.punto button{padding:0;font-size:22px}
+.punto button:disabled{opacity:.35;cursor:default}
+.punto output{text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .nota{color:var(--suave);font-size:14px}
 #aviso{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:10px 12px 10px 16px;background:var(--alto);border:1px solid var(--oro);border-radius:12px}
 #aviso[hidden]{display:none}
@@ -73,11 +86,21 @@ th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--linea)}
   <div>
     <h1>Combate de prueba</h1>
     <p>Es tu motor de combate de Luminos, sin cuenta y sin conectarse a tu campaña. El DM y los 3 jugadores tienen cada uno su propia pantalla.</p>
+    <fieldset>
+      <legend>Crear la partida</legend>
+      <label class="modulo"><input type="checkbox" checked disabled><span><b>Moon System</b><small>Skills de 3 niveles con monedas, choques, sanidad y armas normales. Siempre va.</small></span></label>
+      <label class="modulo"><input type="checkbox" data-modulo="hechizos"><span><b>Hechizos de D&amp;D</b><small>Pierre lleva Scorching Ray y Shield; Angelo, Hold Person e Hypnotic Pattern. Usan monedas y gastan su espacio.</small></span></label>
+      <label class="modulo"><input type="checkbox" data-modulo="razas"><span><b>Razas de D&amp;D</b><small>Por ahora un ejemplo: Angelo es mediano y repite la primera cruz que saque en cada turno.</small></span></label>
+      <details id="fichas"><summary>Estadísticas de cada quien</summary>
+        <p class="nota">Vigor da vida y Guard. Reflejos, velocidad y Evade. Temple, sanidad inicial. Ingenio, potencia al primer estado del turno. Presencia, sanidad a un aliado al ganar un choque.</p>
+        <div id="reparto"></div>
+      </details>
+    </fieldset>
     <button id="simular" class="fuerte grande">Ver el combate simulado<small>Los 3 jugadores eligen solos. Cuando todos están listos, el turno corre.</small></button>
     <h2>O juega tú</h2>
     <div class="heroes">
-      <button class="heroe" data-heroe="pierre"><img src="arte/pierre.svg" alt=""><span><b>Pierre</b><small>Cuchillo, Scorching Ray y Shield</small></span></button>
-      <button class="heroe" data-heroe="angelo"><img src="arte/angelo.svg" alt=""><span><b>Angelo</b><small>Pincel, Hold Person e Hypnotic Pattern</small></span></button>
+      <button class="heroe" data-heroe="pierre"><img src="arte/pierre.svg" alt=""><span><b>Pierre</b><small>Cuchillo y revólver</small></span></button>
+      <button class="heroe" data-heroe="angelo"><img src="arte/angelo.svg" alt=""><span><b>Angelo</b><small>Pincel, con muchas monedas</small></span></button>
       <button class="heroe" data-heroe="calipsys"><img src="arte/calipsys.svg" alt=""><span><b>Calipsys</b><small>Guanteletes y una skill de moneda inversa</small></span></button>
     </div>
     <div class="fila">
@@ -85,18 +108,19 @@ th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--linea)}
       <label><input type="checkbox" id="solo"> Jugar sin compañeros, para un celular lento</label>
     </div>
     <dl>
-      <div><dt>Para jugar</dt><dd>Toca tu espacio de acción, abre Skills o Spells, confirma y elige objetivo. Luego toca READY.</dd></div>
-      <div><dt>Sanidad</dt><dd>Es el número junto a la vida, bajo cada personaje. Sube al ganar un choque y cambia la probabilidad de cara.</dd></div>
+      <div><dt>Para jugar</dt><dd>Toca tu espacio de acción, abre Skills, confirma y elige objetivo. Luego toca READY.</dd></div>
+      <div><dt>Vida y sanidad</dt><dd>Son las dos barras bajo cada personaje. La sanidad parte del centro: a la derecha salen más caras, a la izquierda menos. En −45 entra en pánico y pierde un turno.</dd></div>
+      <div><dt>Choque</dt><dd>El tablero de arriba muestra las monedas de los dos, cuál se rompe y quién va ganando.</dd></div>
       <div><dt>Moneda inversa</dt><dd>Empieza con mucho poder y cada cara le resta. Conviene con la sanidad baja.</dd></div>
-      <div><dt>Hechizos</dt><dd>Usan monedas y choque, igual que las skills, y además gastan su espacio.</dd></div>
     </dl>
-    <p class="nota">Los dibujos son provisionales. Los rivales y los números de Calipsys son inventados.</p>
+    <p class="nota">Los dibujos son provisionales. Los rivales y los puntos de Calipsys son inventados.</p>
   </div>
 </section>
 
 <section class="capa" id="panel" hidden>
   <div>
     <h1>Mesa</h1>
+    <p id="partida" class="nota"></p>
     <div class="fila"><button id="cerrar" class="fuerte">Volver al combate</button><button id="otro">Repetir</button><button id="cambiar">Cambiar de modo</button></div>
     <h2>Medición en este aparato</h2>
     <p class="nota">Diferencia es el tiempo entre la primera y la última pantalla que dibuja el mismo movimiento. Aquí un solo aparato carga con todas las pantallas; esto no mide la conexión entre celulares distintos.</p>
@@ -108,6 +132,8 @@ th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--linea)}
 <div id="aviso" role="status" hidden><span></span><button class="fuerte">Repetir</button></div>
 
 <script src="servidor.js"></script>
+<script src="js/moon-system.js"></script>
+<script src="js/moon-modulos.js"></script>
 <script src="datos.js"></script>
 <script src="piloto.js"></script>
 <script src="mesa.js"></script>

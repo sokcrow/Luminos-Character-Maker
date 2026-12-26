@@ -1,4 +1,8 @@
 [
+"assets/combat-stage/architecture.svg",
+"assets/combat-stage/foreground.svg",
+"assets/combat-stage/ground.svg",
+"assets/combat-stage/horizon.svg",
 "css/combat-mobile-runtime.css",
 "css/combat-target-feedback-073.css",
 "css/combat-v073-audiovisual.css",
@@ -41,6 +45,7 @@
 "js/combat-skill-loadout-074.js",
 "js/combat-skill-schema.js",
 "js/combat-spell-loadout-074.js",
+"js/combat-status-modifiers.js",
 "js/combat-target-feedback-073.js",
 "js/combat-unit-library-sync.js",
 "js/combat-v073-animation-profiles.js",
@@ -111,6 +116,9 @@
 "js/loot-social-profile-contract.js",
 "js/mastermind-archetype-runtime.js",
 "js/monk-class-runtime.js",
+"js/moon-hud.js",
+"js/moon-modulos.js",
+"js/moon-system.js",
 "js/movement-speed-runtime.js",
 "js/npc-belongings-runtime.js",
 "js/path-of-the-zealot-archetype-runtime.js",
@@ -165,9 +173,5 @@
 "js/weather-readonly-engine.js",
 "js/wizard-class-runtime.js",
 "js/wolf-unit-runtime.js",
-"js/workshop-runtime.js",
-"assets/combat-stage/horizon.svg",
-"assets/combat-stage/architecture.svg",
-"assets/combat-stage/ground.svg",
-"assets/combat-stage/foreground.svg"
+"js/workshop-runtime.js"
 ]

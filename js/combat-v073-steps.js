@@ -38,7 +38,10 @@
     }
     function mutate(type, entry, detail, callback) {
       assertActive();
-      const before = copy(snapshot()), result = callback(), after = copy(snapshot());
+      const before = copy(snapshot()), result = callback();
+      // Sanity moved by a fall belongs to the same committed change as the fall itself.
+      r.settleFallen?.(before, entry?.ownerId);
+      const after = copy(snapshot());
       const changes = Object.keys({ ...before, ...after }).sort().filter(id => JSON.stringify(before[id]) !== JSON.stringify(after[id]))
         .map(unitId => ({ unitId, before: before[unitId] ?? null, after: after[unitId] ?? null }));
       const event = emit(type, entry, { ...detail, result: result ?? null, changes });
@@ -87,7 +90,7 @@
       });
     }
     function powerState(entry, remaining, opponent) {
-      const data = r.data(entry.plan), unit = r.unit(entry.ownerId), other = r.unit(opponent?.ownerId);
+      const data = r.data(entry.plan, entry.ownerId), unit = r.unit(entry.ownerId), other = r.unit(opponent?.ownerId);
       const defenseType = global.LuminousClashableDefenses073?.defenseTypeOf(entry.plan?.data);
       const clashableDefense = global.LuminousClashableDefenses073?.isClashableDefensePlan(entry.plan);
       const power = Math.max(0, data.basePower + data.finalPowerBonus + (data.grappleCheck ? 0 :
@@ -101,7 +104,11 @@
     function toss(entry, index, { attackCoin = true, paralysis = false } = {}) {
       assertActive();
       // The rules roll and all toss effects commit before any renderer is called.
-      const side = r.rollSide(r.coinHeadsChanceForUnit(entry.ownerId));
+      let side = r.rollSide(r.coinHeadsChanceForUnit(entry.ownerId));
+      if (side === 'tail' && r.rerollTail?.(entry)) {
+        side = r.rollSide(r.coinHeadsChanceForUnit(entry.ownerId));
+        emit('CoinRerolled', entry, { unitId: entry.ownerId, coinIndex: index, side });
+      }
       let paralyzedHead = false;
       mutate('CoinRolled', entry, { coinIndex: index, side, attackCoin }, () => {
         if (attackCoin) r.triggerBleedOnCoinFlip(entry.ownerId);
@@ -139,8 +146,8 @@
     }
     async function rollPower(entry, remaining, opponent = null) { return (await rollStates([powerState(entry, remaining, opponent)]))[0]; }
     async function rollPair(a, countA, b, countB) { return rollStates([powerState(a, countA, b), powerState(b, countB, a)]); }
-    async function hits(entry, targetId, remaining, { heal = false, mitigationPenalty = 0 } = {}) {
-      const data = r.data(entry.plan), target = r.unit(targetId);
+    async function hits(entry, targetId, remaining, { heal = false, mitigationPenalty = 0, clashCount = 0 } = {}) {
+      const data = r.data(entry.plan, entry.ownerId, entry._counterReaction ? 'counter' : null), target = r.unit(targetId);
       if (!target || remaining <= 0) return 0;
       if (!canOwnerAct(entry.ownerId)) { cancelOwner(entry); return 0; }
       let power = Math.max(0, data.basePower + data.finalPowerBonus + (entry._counterReaction ?
@@ -176,7 +183,7 @@
         // Damage is committed once here. Motion/impact callbacks only consume the result.
         const outcome = mutate('HitResolved', entry, { unitId: targetId, coinIndex, side: coin.side, power: hit, heal }, () => {
           if (heal) { r.healCombatant(targetId, hit); total += hit; return { healingPower: hit }; }
-          const result = entry.plan?.data?.noDamage ? { finalDamage: 0, hpDamage: 0, absorbed: 0, critical: false, noDamage: true } : r.damageCombatant(targetId, hit, { damageType: data.damageType, attackerId: entry.ownerId, skillData: { ...(entry.plan?.data || {}), currentCoinIndex: coinIndex, __luminousDeathSaveSkillToken: action(entry).actionId } });
+          const result = entry.plan?.data?.noDamage ? { finalDamage: 0, hpDamage: 0, absorbed: 0, critical: false, noDamage: true } : r.damageCombatant(targetId, hit, { damageType: data.damageType, attackerId: entry.ownerId, clashCount, skillData: { ...(entry.plan?.data || {}), currentCoinIndex: coinIndex, __luminousDeathSaveSkillToken: action(entry).actionId } });
           total += Number(result?.finalDamage) || 0;
           r.triggerGettingHitStatuses(targetId, entry);
           if (result?.critical && canOwnerAct(entry.ownerId)) r.applySkillStatusEffects(entry, targetId, '[On Crit]', { coinIndex, side: coin.side, damageResult: result });
@@ -191,7 +198,7 @@
           if (!canOwnerAct(entry.ownerId) || !r.isUnitTargetable(r.unit(extraId))) continue;
           const extra = mutate('HitResolved', entry, { unitId: extraId, coinIndex, side: coin.side, power: hit, heal: false, area: true }, () => {
             const result = entry.plan?.data?.noDamage ? { finalDamage: 0, hpDamage: 0, absorbed: 0, critical: false, noDamage: true }
-              : r.damageCombatant(extraId, hit, { damageType: data.damageType, attackerId: entry.ownerId, skillData: { ...(entry.plan?.data || {}) } });
+              : r.damageCombatant(extraId, hit, { damageType: data.damageType, attackerId: entry.ownerId, clashCount, skillData: { ...(entry.plan?.data || {}) } });
             total += Number(result?.finalDamage) || 0;
             r.triggerGettingHitStatuses(extraId, entry);
             if (canOwnerAct(entry.ownerId)) r.applySkillStatusEffects(entry, extraId, '[On Hit]', { coinIndex, side: coin.side });
@@ -270,11 +277,14 @@
         }
       }
       const winner = remainingA > 0 ? a : b, loser = winner === a ? b : a,
-        remaining = winner === a ? remainingA : remainingB, spGain = 10 + clashCount;
+        remaining = winner === a ? remainingA : remainingB, spGain = r.clashSpGain?.(winner, clashCount, 10 + clashCount) ?? 10 + clashCount;
       mutate('ClashFinished', winner, { loserId: loser.ownerId, clashCount, spGain }, () => {
         if (canOwnerAct(winner.ownerId)) r.applySkillStatusEffects(winner, loser.ownerId, '[Clash Win]', { clashCount });
         if (canOwnerAct(loser.ownerId)) r.applySkillStatusEffects(loser, winner.ownerId, '[Clash Lose]', { clashCount });
-        if (canOwnerAct(winner.ownerId)) r.healCombatantSP(winner.ownerId, spGain);
+        if (canOwnerAct(winner.ownerId)) {
+          if (spGain >= 0) r.healCombatantSP(winner.ownerId, spGain); else r.damageCombatantSP(winner.ownerId, -spGain, { isCost: true });
+          r.afterClashWin?.(winner.ownerId, loser.ownerId);
+        }
       });
       const defenses = global.LuminousClashableDefenses073;
       const winningPower = winner === a ? lastExchange?.a : lastExchange?.b;
@@ -291,7 +301,7 @@
       // Clashable Counter wins as an attack with its surviving Coins.
       if (canOwnerAct(winner.ownerId) && defenseResult?.performHits !== false) {
         await hits(defenseResult?.counterWin ? { ...winner, _counterReaction: true } : winner, loser.ownerId, remaining, {
-          heal: false, mitigationPenalty: defenseResult?.guardMitigation || 0
+          heal: false, clashCount, mitigationPenalty: defenseResult?.guardMitigation || 0
         });
       }
       await show('clashEnd', a, b, winner);
@@ -300,8 +310,8 @@
     }
     async function guard(entry) {
       if (!canOwnerAct(entry.ownerId)) { cancelOwner(entry); return 0; }
-      const data = entry.plan?.data || {}, unit = r.unit(entry.ownerId),
-        base = Math.max(0, (Number(data.basePower) || 0) + (Number(entry.plan?._helpFinalPowerBonus) || 0) + r.statusDefensePowerModifier(unit));
+      const unit = r.unit(entry.ownerId), data = { ...(entry.plan?.data || {}), ...(r.moonDefense?.(unit, 'guard') || {}) },
+        base = Math.max(0, (Number(data.basePower) || 0) + (Number(entry.plan?._helpFinalPowerBonus) || 0) + r.statusDefensePowerModifier(unit) + (r.typedDefensePower?.(unit, 'guard') || 0));
       await show('powerStart', entry, 1, base);
       const coin = toss(entry, 0, { attackCoin: false });
       if (!canOwnerAct(entry.ownerId)) { cancelOwner(entry, 0); return 0; }
@@ -314,8 +324,8 @@
       const defender = r.unit(defenderId), state = defender?.reactiveDefense, armed = state?.turn === context().round ? state.evade : null;
       if (!armed?.active || !canOwnerAct(defenderId)) return { evaded: false, active: false };
       if (r.unitReactionBlocked(defender)) { r.disarmEvade(defenderId, { broken: true }); return { evaded: false, active: false, blocked: true }; }
-      const entry = armed.entry, data = entry.plan?.data || {}, scaled = r.caveEvadePower?.(defender, entry.plan), base = Math.max(0, (Number(scaled?.basePower ?? data.basePower) || 0) +
-        (Number(entry.plan?._helpFinalPowerBonus) || 0) + r.statusDefensePowerModifier(defender) + r.conditionEvasionPowerModifier(defender) + (r.caveEvadeBonus?.(defender, entry.plan) || 0));
+      const entry = armed.entry, data = { ...(entry.plan?.data || {}), ...(r.moonDefense?.(defender, 'evade') || {}) }, scaled = r.caveEvadePower?.(defender, entry.plan), base = Math.max(0, (Number(scaled?.basePower ?? data.basePower) || 0) +
+        (Number(entry.plan?._helpFinalPowerBonus) || 0) + r.statusDefensePowerModifier(defender) + (r.typedDefensePower?.(defender, 'evade') || 0) + r.conditionEvasionPowerModifier(defender) + (r.caveEvadeBonus?.(defender, entry.plan) || 0));
       await show('powerStart', entry, 1, base);
       const coin = toss(entry, coinIndex, { attackCoin: false, paralysis: true });
       if (!canOwnerAct(defenderId)) { cancelOwner(entry, coinIndex); return { evaded: false, active: false }; }

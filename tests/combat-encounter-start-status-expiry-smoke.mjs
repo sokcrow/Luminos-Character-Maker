@@ -18,7 +18,7 @@ assert.equal(units.ally.statusEffects.damage_up.appliedRound,7,'Unrelated status
 // Execute the production viewer's expiry function, rather than a copy of its rule.
 const source=fs.readFileSync(new URL('../combat/source/combat-v073-live.html',import.meta.url),'utf8');
 const roundEnd=source.slice(source.indexOf('function processStatusRoundEnd('),source.indexOf('function processConditionRemovalTrigger('));
-const c=vm.createContext({combatData:units,ensureCombatStatusStore:unit=>unit.statusEffects||{},getCombatStatus:(unit,id)=>unit.statusEffects?.[id]||null,statusDefinition:id=>g.LuminousStatusLibrary.get(id),processWakeUpTurnEnd(){},syncConditionVisuals(){},removeCombatStatus(id,status){delete units[id].statusEffects[status]}});
+const c=vm.createContext({window:{},combatData:units,ensureCombatStatusStore:unit=>unit.statusEffects||{},getCombatStatus:(unit,id)=>unit.statusEffects?.[id]||null,statusDefinition:id=>g.LuminousStatusLibrary.get(id),processWakeUpTurnEnd(){},syncConditionVisuals(){},removeCombatStatus(id,status){delete units[id].statusEffects[status]}});
 vm.runInContext(roundEnd,c);
 c.processStatusRoundEnd(0);
 assert.equal(units.master.statusEffects.haste.count,5,'Startup buffs are active throughout their round');

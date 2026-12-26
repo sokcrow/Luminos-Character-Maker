@@ -71,6 +71,7 @@
   }
   function cue(cue,args=[],options={}){
     if(options.quiet)return;
+    global.LuminosMoonHud?.cue(cue,args);
     const [a,b]=args;
     if(cue==='actionStart'||cue==='powerStart'||cue==='hitStart')pose(a?.ownerId,entryPose(a));
     else if(cue==='clashStart'||cue==='clashContact'){for(const [own,other]of [[a,b],[b,a]])pose(own?.ownerId,entryPose(own),{facing:toward(own?.ownerId,other?.ownerId)});}
@@ -91,6 +92,7 @@
     if(generation!==state.generation){state.generation=generation;state.lastSequence=0;clearMotion();}
     if(Number(event.sequence)<=state.lastSequence)return;
     state.lastSequence=Number(event.sequence)||0;
+    global.LuminosMoonHud?.event(event);
     if(event.type==='UnitStaggered'||event.type==='UnitDefeated')pose(event.unitId,event.type==='UnitDefeated'?'defeated':'stagger',{transient:false});
     else if(event.type==='QueueEntryFinished'||event.type==='RoundFinished'){clearMotion();for(const unit of Object.values(units()))pose(unit.id,stablePose(unit.id),{transient:false});}
     scheduleRefresh();

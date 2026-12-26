@@ -175,3 +175,22 @@ html,body,#game-container.combat-product-hud{overflow:clip!important}
 
 /* Moneda inversa: cara resta poder. */
 .inverse-coins .clash-float-coin img,.inverse-coins .clash-float-coin-power{filter:hue-rotate(-52deg) saturate(1.9) brightness(.92)}
+
+/* Moon System: vida y sanidad en dos barras bajo el personaje. El piso conserva su heptágono
+   y las líneas de vida que tenía pasan a la barra, para no mostrar lo mismo dos veces. */
+.moon-vitales{position:absolute;left:0;bottom:-116px;width:260px;height:106px;z-index:16;overflow:visible;pointer-events:none;transition:opacity .13s ease;scale:var(--creature-hud-scale,1);transform-origin:center top}
+.moon-hud .sprite-container :is(.floating-hp-group,.floating-sp-group,.hp-track,.hp-fill-line,.hp-transition-line,.shield-fill-line,.stagger-threshold){visibility:hidden}
+.moon-hud .status-effect-strip{bottom:-158px}
+#game-container.timeline-focus-active .sprite-container.timeline-spectator .moon-vitales{opacity:.17}
+.sprite-container.invisible-hidden .moon-vitales,#game-container.player-blinded .sprite-container.blindness-other .moon-vitales,#game-container.player-blinded .sprite-container.blindness-enemy .moon-vitales{opacity:0}
+.sprite-container.invisible-detected .moon-vitales{opacity:.34}
+
+/* El choque se lee en un solo tablero; las cintas flotantes vuelven para los golpes. */
+#moon-choque{position:absolute;z-index:211;left:50%;top:max(76px,calc(env(safe-area-inset-top) + 60px));translate:-50% 0;width:min(calc(100% - 16px),560px,100vh);height:auto;opacity:0;pointer-events:none;transition:opacity .14s ease}
+#game-container.moon-chocando #moon-choque{opacity:1}
+#game-container.moon-chocando .clash-float-hud:not(.clash-forecast-skill-hud){visibility:hidden}
+@media(max-height:500px){#moon-choque{top:40px}}
+.moon-cae{animation:moonCae .2s ease-out}
+@keyframes moonCae{from{transform:scaleX(.08) translateY(-7px)}to{transform:none}}
+.moon-aviso{position:absolute;left:50%;bottom:262px;translate:-50% 0;z-index:60;width:max-content;padding:4px 14px;border-radius:8px;background:#0b0a0de6;color:#ffe37a;font:42px/1.1 var(--font);animation:moonAviso 1.5s ease-out forwards;pointer-events:none}
+@keyframes moonAviso{0%{opacity:0;transform:translateY(14px)}15%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-18px)}}

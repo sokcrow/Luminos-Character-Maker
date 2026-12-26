@@ -106,6 +106,7 @@
   // Runtime-only statuses are kept as extensions of this same Library rather
   // than living in a second registry.
   const EXTENSIONS = {
+    charge:{name:'Charge',type:'positive',mode:'single',maxCount:20,decay:'round_count_1',icon:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%23102a38' stroke='%2359d6f2' stroke-width='5'/%3E%3Cpath d='M37 9 17 36h13l-4 19 21-28H34z' fill='%23bff4ff'/%3E%3C/svg%3E",rules:[{trigger:'on_round_end',cond_input:1,cond_type:'count',operation:'add',aff_input:0,affectation:'',decay:'sub_count_1'}],description:'Resource for Skills that spend Charge. Maximum 20. On Turn End, lose 1 Count.'},
     crit_dmg_up:{name:'Crit DMG Up',type:'positive',mode:'single',icon:'https://limbuscompany.wiki.gg/images/Crit_DMG_Up.png?fd7a3d=&format=original',rules:[passive('crit_damage_multiplier'),totalLoss()],description:'Critical attacks deal 10% more damage per Count for one turn.'},
     counter_power_up:{name:'Counter Power Up',type:'positive',mode:'single',rules:[passive('counter_power'),totalLoss()],description:'Counter Skills gain Counter Power by Count for one turn.'},
     evade_power_up:{name:'Evade Power Up',type:'positive',mode:'single',rules:[passive('evade_power'),totalLoss()],description:'Evade Skills gain Evade Power by Count for one turn.'},
@@ -156,6 +157,16 @@
     immobilised:'immobilized'
   });
 
+  // Which game each family comes from. A Limbus-only fight uses `limbus`; the others stay
+  // separate so a table can keep them always on or turn them into a module.
+  const FAMILIES = Object.freeze({
+    elements: Object.freeze(['chill','frozen','shock','corrosion','poison','decay','radiance']),
+    conditions: Object.freeze(['blinded','charmed','paralyzed','confusion','frightened','grappling','grappled','restrained','incapacitated','invisible','petrified','prone','sleep','exhaustion','deafened'])
+  });
+  function familyOf(statusId) {
+    const id = resolveId(statusId);
+    return FAMILIES.elements.includes(id) ? 'elements' : FAMILIES.conditions.includes(id) ? 'conditions' : core[id] ? 'limbus' : 'custom';
+  }
   const CONDITION_IDS = Object.freeze(['blinded','charmed','paralyzed','confusion','frightened','grappling','grappled','restrained','incapacitated','invisible','petrified','prone','sleep','exhaustion','deafened']);
   const MAGIC_ELEMENT_RULES = Object.freeze({
     fire:{sin:'wrath',status:'burn'},cold:{sin:'gloom',status:'chill'},lightning:{sin:'envy',status:'shock'},acid:{sin:'gluttony',status:'corrosion'},poison:{sin:'gluttony',status:'poison'},necrotic:{sin:'gloom',status:'decay'},radiant:{sin:'pride',status:'radiance'},psychic:{sin:'lust',status:'sinking'},thunder:{sin:'wrath',status:'tremor'},force:{sin:'sloth',status:null}
@@ -304,6 +315,8 @@
     definitions:core,
     aliases:ALIASES,
     conditionIds:CONDITION_IDS,
+    families:FAMILIES,
+    familyOf,
     damageTypes:DAMAGE_TYPES,
     sinTypes:SIN_TYPES,
     magicElementRules:MAGIC_ELEMENT_RULES,

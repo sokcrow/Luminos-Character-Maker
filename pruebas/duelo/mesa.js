@@ -9,6 +9,8 @@
   const servidor = global.LuminosServidorPrueba.create({}, { lag: quien => Math.round(REDES[red] * (RUTA[quien] || 1)) });
   const filas = [], fallos = [];
   let pantallas = [], partida = 0, duelo = 0, modo = { tipo: 'simular', heroe: 'pierre' }, vista = 'todas', sonido = true;
+  const puntos = Object.fromEntries(EQUIPO.map(id => [id, { ...datos.HEROES[id].puntos }]));
+  const elegidos = () => Object.fromEntries([...document.querySelectorAll('[data-modulo]')].map(caja => [caja.dataset.modulo, caja.checked]));
   let medida = null, turno = 0, avisado = false, ultimo = 0, cuadros = 0, desde = 0, separacion = null;
 
   global.LuminosMesa = Object.freeze({
@@ -55,7 +57,9 @@
     const heroes = modo.tipo === 'simular' ? EQUIPO : solo ? [modo.heroe] : [modo.heroe, ...EQUIPO.filter(id => id !== modo.heroe)];
     $('ventanas').replaceChildren();
     pantallas = [{ id: 'dm', nombre: 'DM' }, ...heroes.map((id, i) => ({ id: `j${i + 1}`, nombre: datos.HEROES[id].name, auto: modo.tipo === 'simular' || i > 0 }))];
-    servidor.reset(datos.estado(heroes, { serial: duelo, slots: solo ? 2 : 1, rivales: solo ? 3 : 4 }));
+    servidor.reset(datos.estado(heroes, { serial: duelo, slots: solo ? 2 : 1, rivales: solo ? 2 : 4, modulos: elegidos(), puntos }));
+    const activos = global.LuminosModulos.LISTA.filter(row => elegidos()[row.id]).map(row => row.nombre);
+    $('partida').textContent = `Partida con Moon System${activos.length ? ` + ${activos.join(' + ')}` : ', sin módulos de D&D'}.`;
     $('vistas').replaceChildren(...[{ id: 'todas', nombre: 'Todas' }, ...pantallas].map(p => { const b = document.createElement('button'); b.dataset.vista = p.id; b.textContent = p.nombre; b.onclick = () => mirar(p.id); return b; }));
     pantallas.forEach(abrir); vista = 'todas'; mirar(modo.tipo === 'simular' ? 'todas' : 'j1');
     $('inicio').hidden = $('panel').hidden = $('aviso').hidden = true;
@@ -125,6 +129,25 @@
     }
   }
 
+  // Reparto de las cinco estadísticas: mismo total y tope por rango que en la propuesta.
+  function fichas() {
+    const moon = global.LuminosMoonSystem, NOMBRES = { vigor: 'Vigor', reflejos: 'Reflejos', temple: 'Temple', ingenio: 'Ingenio', presencia: 'Presencia' };
+    $('reparto').replaceChildren(...EQUIPO.map(id => {
+      const h = datos.HEROES[id], mios = puntos[id], libres = moon.puntosPorNivel(h.level) - Object.values(mios).reduce((a, b) => a + b, 0);
+      const caja = document.createElement('div'), titulo = document.createElement('h3'), resto = document.createElement('small');
+      titulo.textContent = h.name; resto.textContent = libres ? `Te quedan ${libres}` : `Vida ${moon.ficha({ nivel: h.level, vida: h.vida, puntos: mios }).hp}`; titulo.append(resto); caja.append(titulo);
+      for (const key of moon.ESTADISTICAS) {
+        const fila = document.createElement('div'), nombre = document.createElement('span'), menos = document.createElement('button'), valor = document.createElement('output'), mas = document.createElement('button');
+        fila.className = 'punto'; nombre.textContent = NOMBRES[key]; menos.textContent = '−'; mas.textContent = '+'; valor.textContent = mios[key];
+        menos.setAttribute('aria-label', `Quitar ${NOMBRES[key]} a ${h.name}`); mas.setAttribute('aria-label', `Dar ${NOMBRES[key]} a ${h.name}`);
+        menos.disabled = mios[key] <= 0; mas.disabled = libres <= 0 || mios[key] >= moon.tope(h.level);
+        menos.onclick = () => { mios[key] -= 1; fichas(); }; mas.onclick = () => { mios[key] += 1; fichas(); };
+        fila.append(nombre, menos, valor, mas); caja.append(fila);
+      }
+      return caja;
+    }));
+  }
+  fichas();
   $('simular').onclick = () => empezar({ tipo: 'simular' });
   document.querySelectorAll('.heroe').forEach(boton => { boton.onclick = () => empezar({ tipo: $('solo').checked ? 'solo' : 'jugar', heroe: boton.dataset.heroe }); });
   $('abrir').onclick = () => { pintar(); $('panel').hidden = false; $('cerrar').focus(); };
@@ -132,7 +155,7 @@
   $('otro').onclick = () => empezar(); $('aviso').querySelector('button').onclick = () => empezar();
   $('cambiar').onclick = () => { $('panel').hidden = true; $('inicio').hidden = false; };
   $('copiar').onclick = async () => {
-    const texto = ['Combate de prueba', `Pantalla ${innerWidth}x${innerHeight}`, ...filas.map(f => `Duelo ${f.duelo}, turno ${f.turno}, ${f.vistas} pantallas, red ${f.red}: ${f.fps} FPS, pausa mayor ${f.pausa} ms, diferencia ${f.tipica} ms (mayor ${f.mayor}) en ${f.movimientos} movimientos, ${f.sueltos} sin pareja, ${f.segundos} s, ${f.igual ? 'iguales' : 'distintas'}`), ...fallos].join('\n');
+    const texto = ['Combate de prueba', $('partida').textContent, `Pantalla ${innerWidth}x${innerHeight}`, ...filas.map(f => `Duelo ${f.duelo}, turno ${f.turno}, ${f.vistas} pantallas, red ${f.red}: ${f.fps} FPS, pausa mayor ${f.pausa} ms, diferencia ${f.tipica} ms (mayor ${f.mayor}) en ${f.movimientos} movimientos, ${f.sueltos} sin pareja, ${f.segundos} s, ${f.igual ? 'iguales' : 'distintas'}`), ...fallos].join('\n');
     try { await navigator.clipboard.writeText(texto); $('copiado').textContent = 'Copiado. Pégalo en el chat.'; } catch (_) { $('copiado').textContent = 'No se pudo copiar. Manda una captura de la tabla.'; }
   };
   addEventListener('resize', acomodar);
