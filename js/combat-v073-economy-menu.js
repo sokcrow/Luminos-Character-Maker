@@ -405,6 +405,11 @@
         const row=normalizeSpellForMenu(result.spell||definition?.spell||{id,name:id},id);
         // Carry the class actually resolved from the canonical combatant into
         // the plan. The DM still revalidates ownership and class at seal time.
+        if(result.ok&&global.LuminousSpellPieces?.isPieceSpell(result.spell)){
+          const left=global.LuminousSpellPieces.available(unit,result.spell);
+          if(!left)return {...row,__spellUnavailableReason:`No quedan espacios de nivel ${result.spell.slotLevel}.`};
+          return {...row,classId:result.classId,cost:Number.isFinite(left)?`${row.cost} (quedan ${left})`:row.cost};
+        }
         if(result.ok)return {...row,classId:result.classId};
         if(result.reason==="SPELL_CLASS_AMBIGUOUS"&&Array.isArray(result.candidates)&&result.candidates.length)
           return {...row,__spellClassCandidates:[...new Set(result.candidates.map(normalizeId).filter(Boolean))]};

@@ -84,7 +84,7 @@
           const spellId=clean(raw.spellId||raw.actionData?.spellId||raw.actionData?.id||raw.data?.spellId||raw.data?.id);
           const resolver=global.LuminousCombatSpellLoadout074;
           if(!resolver?.resolveSpellForCombatant)throw new Error('SPELL_RUNTIME_NOT_READY');
-          const result=resolver.resolveSpellForCombatant(unit,spellId,{classId:raw.classId||raw.actionData?.classId||null});
+          const result=resolver.resolveSpellForCombatant(unit,spellId,{classId:raw.classId||raw.actionData?.classId||null,slotLevel:raw.slotLevel??raw.actionData?.slotLevel??null});
           if(!result.ok)throw new Error(`SPELL_PLAN_REJECTED:${result.reason||'SPELL_UNAVAILABLE'}`);
           // Only targeting and casting choices come from the Player. Definitions
           // used by the sealed executor must come from the DM's own catalog.

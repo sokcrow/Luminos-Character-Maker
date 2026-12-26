@@ -168,11 +168,13 @@
           const evade = await r.resolveEvadeAgainstCoin(targetId, hit, entry, { coinIndex, side: coin.side });
           if (!canOwnerAct(entry.ownerId)) { cancelOwner(entry, coinIndex); break; }
           if (evade?.evaded) { emit('HitEvaded', entry, { unitId: targetId, coinIndex, power: hit, evadePower: evade.power }); await show('wait', 'hitGap'); continue; }
+          // A before-hit reaction spell resolves in full before this damage is committed.
+          if (await r.resolveBeforeHitReaction?.(targetId, entry) && !canOwnerAct(entry.ownerId)) { cancelOwner(entry, coinIndex); break; }
         }
         // Damage is committed once here. Motion/impact callbacks only consume the result.
         const outcome = mutate('HitResolved', entry, { unitId: targetId, coinIndex, side: coin.side, power: hit, heal }, () => {
           if (heal) { r.healCombatant(targetId, hit); total += hit; return { healingPower: hit }; }
-          const result = r.damageCombatant(targetId, hit, { damageType: data.damageType, attackerId: entry.ownerId, skillData: { ...(entry.plan?.data || {}), currentCoinIndex: coinIndex, __luminousDeathSaveSkillToken: action(entry).actionId } });
+          const result = entry.plan?.data?.noDamage ? { finalDamage: 0, hpDamage: 0, absorbed: 0, critical: false, noDamage: true } : r.damageCombatant(targetId, hit, { damageType: data.damageType, attackerId: entry.ownerId, skillData: { ...(entry.plan?.data || {}), currentCoinIndex: coinIndex, __luminousDeathSaveSkillToken: action(entry).actionId } });
           total += Number(result?.finalDamage) || 0;
           r.triggerGettingHitStatuses(targetId, entry);
           if (result?.critical && canOwnerAct(entry.ownerId)) r.applySkillStatusEffects(entry, targetId, '[On Crit]', { coinIndex, side: coin.side, damageResult: result });

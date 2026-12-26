@@ -88,7 +88,7 @@ const context = vm.createContext({ window: { LuminousNpcBelongings: api, Luminou
   entryKey: entry => `${entry.ownerId}:0`, combatStepRuntime: () => ({ emit: (...args) => events.push(args) }),
   setExecutingSlot() {}, setStatus() {}, wait: async () => {}, findClashPartner: () => null,
   isSaveOnlySpellPlan: () => false, isSkillOrSpellPlan: () => false, isGuardPlan: () => false,
-  isEvadePlan: () => false, isCounterPlan: () => false,
+  isEvadePlan: () => false, isCounterPlan: () => false, isReactionSpellPlan: () => false,
   planTargetRule: () => 'ally', setCombatantHP() {}, setCombatantSP() {}, console });
 for(const name of ['unit-universal-action-policy','unit-universal-action-runtime'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),context);
 vm.runInContext(slice('function prepareAutoPlans(){', 'function preparePlayerGrapplePlan(){'), context);

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Duelo de prueba de Luminos</title>
+<meta name="claude:search" content="Duelo de prueba de Luminos: un combate por turnos con monedas y clashes que se juega en el celular. Eliges a Pierre o a Angelo, lanzas hechizos por piezas y cambias entre la vista del jugador y la del DM. Mide los FPS de cada turno. Fondo oscuro con detalles dorados.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--fondo:#140d13;--alto:#21161f;--tinta:#f0e6d6;--suave:#b9a9ab;--oro:#d6b168;--vino:#8c2f36;--linea:#4a3640}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;min-height:44px;border:1px solid var(--linea);background:var(--alto);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:700}
+p{margin:0}
+#mesa{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+#barra{display:flex;align-items:center;gap:8px;padding:4px 8px;background:var(--alto);border-bottom:1px solid var(--linea)}
+#vistas{display:flex;flex:none}
+#vistas button{border-radius:0;padding:6px 12px}
+#vistas button:first-child{border-radius:8px 0 0 8px}
+#vistas button:last-child{border-radius:0 8px 8px 0;border-left:0}
+#vistas [aria-pressed=true]{background:var(--oro);color:#1b1118;font-weight:700}
+#pulso{flex:1;text-align:right;color:var(--suave);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ventanas{position:relative;overflow:hidden;background:#050010}
+/* La vista que no se mira se corre a un lado, no se oculta: el motor pausa a un jugador oculto. */
+#ventanas iframe{position:absolute;inset:0;width:100%;height:100%;border:0;transform:translateX(200%)}
+#ventanas iframe.al-frente{transform:none}
+#ambos{display:none}
+@media(min-width:1100px){
+#ambos{display:block}
+#ventanas.dos iframe{transform:none;width:50%}
+#ventanas.dos iframe[name=dm]{left:50%;border-left:2px solid var(--linea)}
+}
+.capa{position:fixed;inset:0;z-index:5;overflow:auto;background:var(--fondo);padding:24px 16px 40px}
+.capa[hidden]{display:none}
+.capa>div{max-width:860px;margin:auto;display:grid;gap:20px}
+.capa h1{font-size:clamp(28px,7vw,42px)}
+.heroes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.heroe{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:end;text-align:left;padding:0 14px 14px;border-radius:12px;overflow:hidden}
+.heroe img{width:112px;height:190px;object-fit:cover;object-position:50% 0;align-self:end;margin-bottom:-14px}
+.heroe span{display:grid;gap:6px;padding-top:14px}
+.heroe b{font-size:24px;line-height:1.1}
+.heroe small{font-size:14px;color:var(--suave)}
+.heroe[data-heroe=pierre]{background:linear-gradient(110deg,#5b1f28,#2a151c)}
+.heroe[data-heroe=angelo]{background:linear-gradient(110deg,#21365e,#161b2d)}
+dl{margin:0;display:grid;gap:12px}
+dt{font-weight:700;color:var(--oro)}
+dd{margin:2px 0 0}
+.fila{display:flex;flex-wrap:wrap;gap:10px}
+.fuerte{background:var(--vino);border-color:#c4636b;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--linea)}
+.nota{color:var(--suave);font-size:14px}
+#aviso{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:10px 12px 10px 16px;background:var(--alto);border:1px solid var(--oro);border-radius:12px}
+#aviso[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="mesa">
+  <div id="barra">
+    <div id="vistas" role="group" aria-label="Quién mira">
+      <button id="ver-jugador" aria-pressed="true">Jugador</button><button id="ver-dm" aria-pressed="false">DM</button>
+    </div>
+    <button id="ambos" aria-pressed="false">Los dos</button>
+    <span id="pulso" aria-live="off"></span>
+    <button id="abrir">Mesa</button>
+  </div>
+  <div id="ventanas"></div>
+</div>
+
+<section class="capa" id="inicio">
+  <div>
+    <h1>Duelo de prueba</h1>
+    <p>Es tu motor de combate de Luminos con datos de prueba, sin cuenta y sin tocar tu campaña. Elige con quién juegas.</p>
+    <div class="heroes">
+      <button class="heroe" data-heroe="pierre"><img src="arte/pierre.svg" alt=""><span><b>Pierre</b><small>Scorching Ray y Shield</small></span></button>
+      <button class="heroe" data-heroe="angelo"><img src="arte/angelo.svg" alt=""><span><b>Angelo</b><small>Hold Person e Hypnotic Pattern</small></span></button>
+    </div>
+    <dl>
+      <div><dt>Para jugar</dt><dd>Toca un espacio de acción, abre Spells o Skills, confirma y elige objetivo. Luego toca READY.</dd></div>
+      <div><dt>Scorching Ray</dt><dd>Hace clash. Si lo gana, salen los 3 rayos y cada uno deja Burn.</dd></div>
+      <div><dt>Shield</dt><dd>Ocupa un espacio de acción y espera. Se activa justo antes del primer golpe.</dd></div>
+      <div><dt>Hold Person</dt><dd>Usa moneda y clash, como en tu hoja. No hace daño y paraliza desde el turno siguiente.</dd></div>
+      <div><dt>Hypnotic Pattern</dt><dd>Usa salvación. Incapacita a los que fallen y se rompe si los golpean.</dd></div>
+    </dl>
+    <p class="nota">Los dibujos son provisionales y los rivales son inventados.</p>
+  </div>
+</section>
+
+<section class="capa" id="panel" hidden>
+  <div>
+    <h1>Mesa</h1>
+    <div class="fila"><button id="cerrar" class="fuerte">Volver al combate</button><button id="otro">Otro duelo</button><button id="cambiar">Cambiar de personaje</button></div>
+    <h2>Medición en este aparato</h2>
+    <p class="nota">Se mide solo mientras se resuelve el turno. Aquí corren el DM y el jugador a la vez, así que en una sesión real cada celular carga con menos.</p>
+    <table><thead><tr><th>Duelo</th><th>Turno</th><th>FPS</th><th>Pausa mayor</th><th>DM y jugador</th></tr></thead><tbody id="tabla"><tr><td colspan="5">Juega un turno para ver los datos.</td></tr></tbody></table>
+    <div class="fila"><button id="copiar">Copiar medición</button><span id="copiado" class="nota" role="status"></span></div>
+  </div>
+</section>
+
+<div id="aviso" role="status" hidden><span></span><button class="fuerte">Otro duelo</button></div>
+
+<script src="servidor.js"></script>
+<script src="datos.js"></script>
+<script src="mesa.js"></script>
+</body>
+</html>

@@ -2510,6 +2510,7 @@
 })(window);
 </script>
 <script src="js/combat-v073-clashable-defenses.js?v=20261022-clashable-1"></script>
+<script src="js/spell-pieces.js?v=20261226-1"></script>
 <script src="js/combat-v073-steps.js?v=20261022-clashable-1"></script>
 <script src="js/combat-v073-playback.js"></script>
 <script src="js/combat-session-lifecycle.js?v=20261021-encounter-3"></script>
@@ -2979,6 +2980,8 @@ function activatePendingStatuses(turnNumber){
     ensureCombatStatusStore(unit);
     const pending=unit.pendingStatusEffects||[],keep=[];
     pending.forEach(row=>{
+      const lost=row.input?.durationType==='concentration'&&row.input.concentrationId&&concentrationState(combatData[row.input.sourceUnitId])?.id!==row.input.concentrationId;
+      if(lost)return;
       if(Number(row.activateRound)<=turnNumber)applyCombatStatus(unit.id,row.statusId,{...(row.input||{}),sourceUnitId:row.input?.sourceUnitId||null});
       else keep.push(row)
     });
@@ -3311,7 +3314,7 @@ function applySkillStatusEffects(entry,targetId,trigger,context={}){
           input={potency:Number(effect.potency)||0,count:Number(effect.count)||0,sourceUnitId:entry.ownerId,
             sourceType:effect.sourceType||sourceType,sourceElement:effect.sourceElement||sourceElement,durationType,
             saveAbility:effect.saveAbility||data.save?.ability||null,saveThreshold:effect.saveThreshold??data.save?.threshold??null,
-            exitMode:effect.exitMode||null,detectThreshold:effect.detectThreshold??data.detectThreshold??data.save?.threshold??null,
+            exitMode:effect.exitMode||null,detectThreshold:effect.detectThreshold??data.detectThreshold??data.save?.threshold??null,removalTrigger:effect.removalTrigger||null,
             concentrationId:conc?.id||null,sourceLabel:data.name||null};
     if(String(effect.timing||'immediate').toLowerCase()==='next_turn')queuePendingStatus(resolvedTarget,effect.status,input);
     else applyCombatStatus(resolvedTarget,effect.status,input)
@@ -3924,7 +3927,7 @@ function rollPower4Save(unitId,saveSpec={}){
         engine=window.LuminousCoinEngine,
         forcedFail=unitHasStatus(unit,'paralyzed')&&['strength','dexterity'].includes(ability);
   const coins=forcedFail?[]:Array.from({length:coinCount},(_,index)=>{
-    const side=engine?.rollSide?engine.rollSide(headsChance,random):(((random||Math.random)()*100)<headsChance?'head':'tail');
+    const side=engine?.rollSide?engine.rollSide(headsChance):((Math.random()*100)<headsChance?'head':'tail');
     return{index,side,src:engine?.coinSrc?engine.coinSrc(side):''}
   });
   const heads=coins.filter(coin=>coin.side==='head').length,
@@ -3966,7 +3969,7 @@ function applyFailedSaveEffects(sourceId,targetId,effects=[],context={}){
       sourceType:effect.sourceType||context.sourceType||null,sourceElement:effect.sourceElement||context.sourceElement||null,
       durationType:effect.durationType||null,saveAbility:effect.saveAbility||context.saveAbility||null,
       saveThreshold:effect.saveThreshold??context.saveThreshold??null,exitMode:effect.exitMode||null,
-      detectThreshold:effect.detectThreshold??context.detectThreshold??context.saveThreshold??null,
+      detectThreshold:effect.detectThreshold??context.detectThreshold??context.saveThreshold??null,removalTrigger:effect.removalTrigger||null,
       concentrationId:effect.concentrationId||context.concentrationId||null,sourceLabel:context.sourceLabel||null};
     if(effect.timing==='next_turn')queuePendingStatus(targetId,effect.status,input);
     else applyCombatStatus(targetId,effect.status,input);
@@ -4016,7 +4019,7 @@ function validTargetUnits(owner,rule,plan=null){
   else if(rule==='ally')units=Object.values(combatData).filter(unit=>unit.faction===owner.faction&&isUnitTargetable(unit));
   else if(rule==='enemy')units=Object.values(combatData).filter(unit=>unit.faction!==owner.faction&&isUnitTargetable(unit));
   else if(rule==='any')units=Object.values(combatData).filter(unit=>unit.id!==owner.id&&isUnitTargetable(unit));
-  return units.filter(target=>!conditionTargetBlocked(owner,target)&&invisibleTargetableBy(owner,target,plan))
+  return units.filter(target=>!conditionTargetBlocked(owner,target)&&invisibleTargetableBy(owner,target,plan)&&(window.LuminousSpellPieces?.targetAllowed(plan?.data,target)??true))
 }
 function attackWeightForPlan(plan){
   return Math.max(1,Math.trunc(Number(plan?.data?.atkWeight??plan?.data?.attackWeight??1)||1))
@@ -5533,6 +5536,7 @@ function damageCombatant(id,amount,{damageType='NORMAL',ignoreResistance=false,i
 
   // Any damage wakes Sleep after the vulnerable Hit has already used its +15%.
   if((actualTaken>0||finalDamage>0)&&unitHasStatus(d,'sleep'))removeCombatStatus(id,'sleep');
+  if(actualTaken>0)processConditionRemovalTrigger(id,'damage');
 
   // Radiance adds a small HP-only Fixed rider after a Hit. If the base Hit was
   // fully absorbed by Shield, Radiance does not punch through to HP.
@@ -6431,6 +6435,7 @@ function actionHasCoins(plan){
   return Boolean(data&&Number.isFinite(Number(data.basePower))&&Number.isFinite(Number(data.coinPower))&&Math.max(0,Math.trunc(Number(data.coinAmount)||0))>0)
 }
 function isSkillOrSpellPlan(plan){
+  if(plan?.data?.reaction)return false;
   if(!actionHasCoins(plan))return false;
   if(plan.type==='deck'||plan.type==='granted'||plan.type==='spells')return true;
   return plan.type==='auto'&&(plan.data?.kind==='skill'||plan.data?.kind==='spell')
@@ -6979,7 +6984,7 @@ function combatStepRuntime(){
     'conditionEvasionPowerModifier','triggerBleedOnCoinFlip','consumeParalysisOnHead','isUnitTargetable',
     'damageCombatant','healCombatant','triggerGettingHitStatuses','applySkillStatusEffects','triggerTremorBurst','raiseRemainingStaggerThresholdByDamage',
     'triggerCounterAfterHit','resolveEvadeAgainstCoin','processConditionRemovalTrigger','markEntryStarted',
-    'healCombatantSP','addEphemeralShield','unitReactionBlocked','disarmEvade'];
+    'healCombatantSP','addEphemeralShield','resolveBeforeHitReaction','unitReactionBlocked','disarmEvade'];
   const rules={data:clashData,unit:id=>combatData[id],
     canUnitAct:unit=>!unitActionBlocked(unit,round)&&(window.LuminousDeathSaveRuntime?.canAct(unit)??((Number(unit?.hp)||0)>0)),
     unopposedTargetId:entry=>validTargetUnits(combatData[entry.ownerId],planTargetRule(entry.plan,combatData[entry.ownerId]),entry.plan)[0]?.id,
@@ -7389,6 +7394,7 @@ function markEntryStarted(entry){
   else if(entry.controller==='player'&&entry.plan.type==='deck')markUsed(entry.localIndex,entry.plan.drawId);
   if(!entry._onUseStatusApplied){
     entry._onUseStatusApplied=true;
+    window.LuminousSpellPieces?.pay(combatData[entry.ownerId],entry.plan?.data);
     applySkillStatusEffects(entry,entry.plan?.targetId,'[On Use]')
   }
 }
@@ -7542,6 +7548,16 @@ async function resolveSaveOnlySpell(entry){
   return results
 }
 
+async function resolveSpellRepeats(entry,targetId){
+  // Focused Volley: the remaining uses hit the same target, each with its own roll.
+  const data=entry?.plan?.data||{},uses=Math.max(1,Math.trunc(Number(data.uses)||1)),steps=combatStepRuntime();
+  for(let use=2;use<=uses;use++){
+    if(!isUnitTargetable(combatData[targetId])||unitActionBlocked(combatData[entry.ownerId],round))break;
+    setStatus(`${data.name} · ${use}/${uses}`);
+    steps.emit('SpellRepeated',entry,{use,uses});
+    await resolveRemainingCoinHits(entry,targetId,clashData(entry.plan).coinAmount,{heal:data.spellEffect==='heal_hp',clashWinner:false})
+  }
+}
 async function resolveUnopposedCoinAction(entry){
   const data=clashData(entry.plan),
         targetId=entry.plan.targetId;
@@ -7556,6 +7572,7 @@ async function resolveUnopposedCoinAction(entry){
     data.coinAmount,
     {heal:data.heal,clashWinner:false}
   );
+  if(Number(entry.plan.data?.uses)>1)await resolveSpellRepeats(entry,targetId);
 
   closeFloatingClashHud(entry);
   const token=$(`token-${entry.ownerId}`);
@@ -7596,12 +7613,17 @@ function armReactiveDefenses(queue){
   // Reactive defenses are armed before Speed resolution so a faster incoming
   // attacker can still meet an Evade/Counter that was assigned during Planning.
   Object.values(combatData).forEach(unit=>{
-    if(unit)unit.reactiveDefense={turn:round,evade:null,counters:[]}
+    if(unit)unit.reactiveDefense={turn:round,evade:null,counters:[],spells:[]}
   });
   (queue||[]).forEach(entry=>{
     if(!entry?.plan||!isUnitTargetable(combatData[entry.ownerId])||unitReactionBlocked(combatData[entry.ownerId]))return;
     const state=ensureReactiveDefense(combatData[entry.ownerId]);
-    if(isEvadePlan(entry.plan)){
+    if(isReactionSpellPlan(entry.plan)){
+      // The spell slot is paid only if an incoming hit actually triggers it.
+      state.spells.push({entry,active:true});
+      entry._reactiveDefenseArmed=true;
+      entry.slot?.classList.add('defense-armed')
+    }else if(isEvadePlan(entry.plan)){
       // Evade is one persistent reactive state for the unit this Turn. Multiple
       // Evade Slots do not stack Power; the first armed Slot owns the state.
       if(!state.evade){
@@ -7635,6 +7657,21 @@ function nextArmedCounter(defenderId){
   const unit=combatData[defenderId],state=unit?.reactiveDefense;
   if(!state||state.turn!==round)return null;
   return (state.counters||[]).find(row=>row?.active&&!row?.consumed)||null
+}
+function isReactionSpellPlan(plan){return plan?.data?.reaction==='before_hit'&&plan.data.kind==='spell'}
+async function resolveBeforeHitReaction(defenderId){
+  const unit=combatData[defenderId],state=unit?.reactiveDefense;
+  if(state?.turn!==round||unitReactionBlocked(unit)||!isUnitTargetable(unit))return false;
+  const armed=(state.spells||[]).find(row=>row?.active);
+  if(!armed)return false;
+  armed.active=false;
+  const entry=armed.entry;
+  entry.slot?.classList.remove('defense-armed');
+  entry.slot?.classList.add('defense-consumed');
+  combatStepRuntime().mutate('ReactionSpellCast',entry,{unitId:defenderId},()=>markEntryStarted(entry));
+  setStatus(`TURN ${round} · ${unit.name} · ${entry.plan.data.name}`);
+  await resolveGuardAction(entry);
+  return true
 }
 async function triggerCounterAfterHit(defenderId,attackerId,incomingEntry){
   const defender=combatData[defenderId],attacker=combatData[attackerId],counter=nextArmedCounter(defenderId);
@@ -7768,7 +7805,11 @@ async function executeQueueEntryRules(entry,queue,resolvedKeys){
   if(clashPartner){
     resolvedKeys.add(key);
     resolvedKeys.add(entryKey(clashPartner));
-    await resolveSkillClash(entry,clashPartner);
+    const clash=await resolveSkillClash(entry,clashPartner),winner=clash?.winner;
+    if(winner&&Number(winner.plan?.data?.uses)>1){
+      await resolveSpellRepeats(winner,(winner===entry?clashPartner:entry).ownerId);
+      closeFloatingClashHud(winner)
+    }
     setExecutingSlot(slot,false);
     setExecutingSlot(clashPartner.slot,false);
     return
@@ -7790,7 +7831,7 @@ async function executeQueueEntryRules(entry,queue,resolvedKeys){
     await resolveSaveOnlySpell(entry)
   }else if(isGuardPlan(plan)){
     await resolveGuardAction(entry)
-  }else if(isEvadePlan(plan)||isCounterPlan(plan)){
+  }else if(isEvadePlan(plan)||isCounterPlan(plan)||isReactionSpellPlan(plan)){
     // Already armed before queue resolution. Their actual mechanics resolve only
     // when an incoming attack Coin interacts with the owner. Do not re-arm a Slot
     // here: it may already have been consumed by a faster attacker.
@@ -7856,6 +7897,11 @@ async function finishRoundExecution(queue,resolvedKeys){
     });
   }
 }
+function dropUnpayableSpells(queue){
+  const unpaid=window.LuminousSpellPieces?.rejectUnpayable(queue,combatData)||[];
+  if(unpaid.length)setStatus(`${unpaid[0].ownerName} · ${unpaid[0].plan.data.name} · sin espacio de nivel ${unpaid[0].plan.data.slotLevel} o sin objetivo válido`);
+  return unpaid.length?queue.filter(entry=>!unpaid.includes(entry)):queue
+}
 async function startRound(){
   if(roundRunning)return;
   hideClashForecast();
@@ -7885,7 +7931,7 @@ async function startRound(){
 
   if(!recovered?.eventCursor)window.LuminousUnitIndependentActions?.runAiPhase('before_actions',{round,units:Object.values(combatData),mutate:combatStepRuntime().mutate});
   if(!recovered){const prepared=window.LuminousUnitUniversalActionRuntime.prepare(combatData,universalPlansByUnit(),{round});if(!prepared.ok)throw new Error('Las acciones universales del turno no son válidas. Revisa las acciones y sus objetivos.');for(const [id,ledger]of Object.entries(prepared.ledgers))combatData[id].universalActionPhaseLedger=ledger;}
-  const queue=buildExecutionQueue(),
+  const queue=dropUnpayableSpells(buildExecutionQueue()),
         resolvedKeys=new Set();
   if(recovered){
     window.LuminousCombatStepRuntime.restoreExecution(queue,resolvedKeys,recovered);

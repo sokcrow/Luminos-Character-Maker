@@ -4,8 +4,8 @@
   "source": "combat/source/combat-v073-live.html",
   "bootstrap": "Battle-viewer.html",
   "encoding": "base64+gzip",
-  "sourceSha256": "f69c38defa2eea38ecd83105829da2ba968ae1d0db44647d74e088e2ce766aac",
-  "compressedSha256": "cebdd136e4421cce6bab66bd923af8630e396780823e92c19c5c27384ad3b735",
+  "sourceSha256": "f3b7bdf985444c6ba36d100c7e841882d024ca66671077c9c7d2eb601b0cbe23",
+  "compressedSha256": "2425d7e58a8b20241f6619bb7923e78868a578d118d3d178d8e03d03cf325173",
   "parts": [
     {
       "file": "combat/combat-v073-live.bundle.part01",
@@ -57,7 +57,7 @@
     },
     {
       "file": "combat/combat-v073-live.bundle.part11",
-      "encodedChars": 20572
+      "encodedChars": 21524
     }
   ]
 }

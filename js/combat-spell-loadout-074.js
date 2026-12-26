@@ -219,6 +219,9 @@
     const spell = castOverride?.abilityId
       ? { ...definition.spell, castAbilityId: castOverride.abilityId, castOverrideSource: castOverride.source || null }
       : definition.spell;
+    // Spells written as pieces replace the prose definition, on the DM and on every Player.
+    const pieces = global.LuminousSpellPieces?.compile?.(id, combatant, { slotLevel: options.slotLevel, classId: castClass.classId });
+    if (pieces) return { ...definition, spell: { ...pieces, canonicalContentId: spell.canonicalContentId }, ok: true, reason: null, classId: castClass.classId, castOverride };
     return { ...definition, spell, ok: true, reason: null, classId: castClass.classId, castOverride };
   }
 

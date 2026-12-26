@@ -78,7 +78,7 @@ function incrementalContext() {
   const c = makeContext({ combatData, round: 1, PLAYER_ID: 'a', AUTO_UNIT_IDS: [],
     $: () => null, setTimeout: () => 0, clearTimeout() {},
     combatantHpPct: (u, hp) => hp / u.maxHp * 100,
-    concentrationState: () => null, syncCombatantVitalNumber() {}, syncUnitVisibility() {}, syncUnitActionState() {},
+    concentrationState: () => null, processConditionRemovalTrigger() {}, syncCombatantVitalNumber() {}, syncUnitVisibility() {}, syncUnitActionState() {},
     cancelUnitActions() {}, clearIncomingTargets() {}, scheduleCrossedStaggerThresholds() {},
     isCharmedAgainst: () => false, unitHasStatus: () => false, statusModifier: () => 0,
     effectiveResistanceFor: () => ({ multiplier: 1 }), statusDamagePercent: () => 0,

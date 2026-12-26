@@ -46,7 +46,7 @@
       if(context.state==='suspended')context.resume().then(ready).catch(()=>{});else ready();
     }catch(_){closeAudio();}
   }
-  const tones={steel:[880,160,.11,'triangle'],pierce:[1100,220,.1,'triangle'],thud:[140,42,.16,'sine'],magic:[360,960,.2,'sine'],fire:[240,62,.19,'sawtooth'],frost:[1350,600,.18,'sine'],heal:[440,880,.24,'sine'],guard:[620,320,.17,'triangle'],evade:[440,130,.09,'sine']};
+  const tones={steel:[880,160,.11,'triangle'],pierce:[1100,220,.1,'triangle'],thud:[140,42,.16,'sine'],magic:[360,960,.2,'sine'],fire:[240,62,.19,'sawtooth'],frost:[1350,600,.18,'sine'],heal:[440,880,.24,'sine'],guard:[620,320,.17,'triangle'],evade:[440,130,.09,'sine'],ray:[520,70,.22,'sawtooth'],chains:[980,150,.26,'square'],hypno:[300,720,.42,'sine'],head:[1480,1760,.06,'triangle'],tail:[620,520,.05,'triangle']};
   function sound(kind){
     const c=state.context;if(!enabled()||!state.unlocked||!state.settings.sound||!state.settings.volume||c?.state!=='running'||state.voices.size>=6)return false;
     let osc,gain,voice;
@@ -74,6 +74,8 @@
     sigil:'<g stroke="currentColor" stroke-width="4" fill="none"><circle cx="70" cy="70" r="46"/><path d="M70 10L122 100H18ZM70 130L18 40H122Z"/><circle cx="70" cy="70" r="17" fill="var(--av-accent)" stroke="none"/></g>',
     guard:'<path d="M70 12L119 34L111 88L70 128L29 88L21 34Z" fill="none" stroke="currentColor" stroke-width="8"/><path d="M70 34V99M46 60H94" stroke="var(--av-accent)" stroke-width="4"/>',
     evade:'<g fill="none" stroke="currentColor" stroke-width="5"><path d="M16 50Q65 15 119 50M7 75Q65 40 130 75M18 100Q67 65 121 100"/></g>',
+    chains:'<g fill="none" stroke="currentColor" stroke-width="7"><rect x="8" y="30" width="34" height="20" rx="10"/><rect x="36" y="42" width="34" height="20" rx="10"/><rect x="68" y="42" width="34" height="20" rx="10"/><rect x="98" y="30" width="34" height="20" rx="10"/><rect x="8" y="92" width="34" height="20" rx="10"/><rect x="36" y="80" width="34" height="20" rx="10"/><rect x="68" y="80" width="34" height="20" rx="10"/><rect x="98" y="92" width="34" height="20" rx="10"/></g><circle cx="70" cy="71" r="9" fill="var(--av-accent)"/>',
+    spiral:'<g fill="none" stroke-width="6" stroke-linecap="round"><path stroke="currentColor" d="M70 70Q78 58 84 72Q84 92 64 90Q40 84 46 56Q58 30 88 42Q114 62 98 96Q74 122 40 104Q12 76 28 40Q54 6 96 18"/><path stroke="var(--av-accent)" d="M70 70Q62 82 56 68Q56 48 76 50Q100 56 94 84"/></g>',
     heal:'<g fill="none" stroke="currentColor" stroke-width="4"><circle cx="70" cy="70" r="46"/><circle cx="70" cy="70" r="57" stroke-dasharray="8 9"/></g><path d="M61 39H79V61H101V79H79V101H61V79H39V61H61Z" fill="var(--av-accent)"/>'
   };
   function effect(p,kind=p.shape){
@@ -123,6 +125,9 @@
     if(name==='actionStart')return;
     if(name==='powerStart'||name==='hitStart')feature(a);
     else if(name==='hitMotion')hit(a,b,c);
+    else if(name==='powerCoin')sound(b?.side==='head'?'head':'tail');
+    else if(name==='hitCoin')sound(args[3]?.at?.(-1)?.side==='head'?'head':'tail');
+    else if(name==='clashDefeat')sound('thud');
     else if(name==='healingMotion')impact(a,b,profile({plan:{data:{kind:'heal'}}}));
     else if(name==='spellResult'){feature(a);if(c?.success)impact(a,b,profile({plan:{data:{defenseType:'evade'}}}));else hit(a,b);}
     else if(name==='evadeEnd'&&b?.evaded)impact(a,a.ownerId,profile({plan:{data:{defenseType:'evade'}}}));
